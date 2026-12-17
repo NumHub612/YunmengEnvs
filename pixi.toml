@@ -24,6 +24,11 @@ shapely = ">=2.1.2"
 sympy = ">=1.13.1"
 pytorch = ">=2.6.0"
 vtk = ">=9.3.1"
+pip = ">=26.3.1,<27"
+mkdocs = ">=1.6.1,<2"
+mkdocstrings = "==0.28.2"
+mkdocs-material = ">=9.8.2,<10"
+mkdocstrings-python = ">=1.16.2,<2"
 
 # PyPI 独有包（conda-forge 没有或版本不匹配时）
 [pypi-dependencies]

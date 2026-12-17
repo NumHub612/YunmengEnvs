@@ -16,8 +16,6 @@
 
 [![](https://img.shields.io/badge/license-MIT-red?logo=mit)](./LICENSE) [![](https://img.shields.io/badge/python-3.10+-blue)](https://www.python.org/downloads/) [![codecov](https://codecov.io/gh/NumHub612/YunmengEnvs/branch/main/graph/badge.svg?token=R5niOoGKl0)](https://codecov.io/gh/NumHub612/YunmengEnvs) [![](https://img.shields.io/badge/Docs-YunmengHome-blue?logo=markdown)](https://NumHub612.github.io/YunmengEnvs/)
 
-[简体中文](README.md) | [English](README_en.md)
-
 `YunmengEnvs` 是一个开源的环境流体力学数值模拟框架。我们不再将 AI 仅作为传统求解器的外挂工具，而是将其与物理机理同等视之，为理解环境流体力学概念、分析现实数据和解决工程问题提供一个高度集成的计算平台。
 
 我们不仅希望提供一个工具，更希望将 `YunmengEnvs` 打造为一个**开放的实验室**，帮助研究者和开发者更方便地尝试新的想法、验证前沿技术、探索机理与数据双驱动的解决方案。
@@ -35,7 +33,7 @@
 
 **What's News!**
 
-- 🔥🔥🔥 **[2026-07-22]**: 项目处于验证优化阶段，欢迎大家参与测试！
+- 🔥🔥🔥 **[2026-12]**: 项目处于开发中，敬请期待！
 
 ---
 
