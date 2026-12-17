@@ -1,2 +1,8 @@
 from yunmeng.numerics.grids.grids import *
-from yunmeng.numerics.grids.grid import *
+
+ym_meshes = {
+    "mesh": None,
+    "grid1d": Grid1D,
+    "grid2d": Grid2D,
+    "grid3d": Grid3D,
+}

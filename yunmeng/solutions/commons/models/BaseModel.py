@@ -5,39 +5,32 @@ Copyright (C) 2026, The YunmengEnvs Contributors. Welcome aboard YunmengEnvs!
 Lightweight base implementation of ``ILinkableModel``.
 """
 
-from __future__ import annotations
-
-from yunmeng.solutions.standards import (
-    ILinkableModel,
-    IInput,
-    IOutput,
-    ICallback,
-    CallbackEvent,
-    ModelStatus,
+from yunmeng.standard.solution import (
+    ModelEvent,
     ModelMeta,
-    Quantity,
+    ModelStatus,
+    IExchange,
+    ILinkableModel,
+    IModelCallback,
     IElementSet,
+    Quantity,
+    TimeSpan,
 )
-from yunmeng.solutions.commons.datasets import ScalarElementSet
-from yunmeng.solutions.commons.models.Input import BaseInput
-from yunmeng.solutions.commons.models.Output import BaseOutput
+from yunmeng.solutions.commons.dataset import ScalarElementSet
+from yunmeng.solutions.commons.models.BaseInput import IInput, BaseInput
+from yunmeng.solutions.commons.models.BaseOutput import IOutput, BaseOutput
 
 
 class BaseModel(ILinkableModel):
     """Concrete-ish base class for a linkable model."""
 
-    def __init__(self, model_id: str, meta: ModelMeta = None):
+    def __init__(self, model_id: str):
         self._id = model_id
-        self._meta = meta or ModelMeta(name=model_id)
         self._status = ModelStatus.CREATED
         self._inputs: list[IInput] = []
         self._outputs: list[IOutput] = []
-        self._callbacks: list[ICallback] = []
+        self._callbacks: list[IModelCallback] = []
         self._last_error: str = ""
-
-    @classmethod
-    def get_meta(cls) -> ModelMeta:
-        return ModelMeta(name=cls.__name__)
 
     # -- instance properties ------------------------
 
@@ -46,7 +39,11 @@ class BaseModel(ILinkableModel):
         return self._id
 
     @property
-    def callbacks(self) -> list[ICallback]:
+    def status(self) -> ModelStatus:
+        return self._status
+
+    @property
+    def callbacks(self) -> list[IModelCallback]:
         return self._callbacks
 
     @property
@@ -57,22 +54,18 @@ class BaseModel(ILinkableModel):
     def outputs(self) -> list[IOutput]:
         return self._outputs
 
-    @property
-    def status(self) -> ModelStatus:
-        return self._status
-
     # -- callbacks ----------------------------------
 
-    def add_callback(self, callback: ICallback):
+    def add_callback(self, callback: IModelCallback):
         if callback not in self._callbacks:
             self._callbacks.append(callback)
 
-    def remove_callback(self, callback: ICallback):
+    def remove_callback(self, callback: IModelCallback):
         if callback in self._callbacks:
             self._callbacks.remove(callback)
 
     def _fire(self, event: str, **context):
-        for cb in list(self._callbacks):
+        for cb in self._callbacks:
             cb.on_event(event, self, context)
 
     # -- ports --------------------------------------
@@ -89,7 +82,7 @@ class BaseModel(ILinkableModel):
                 return p
         return None
 
-    def get_port(self, port_id: str):
+    def get_port(self, port_id: str) -> IExchange:
         return self.get_input(port_id) or self.get_output(port_id)
 
     def add_input(self, item: IInput):
@@ -98,7 +91,7 @@ class BaseModel(ILinkableModel):
     def add_output(self, item: IOutput):
         self._outputs.append(item)
 
-    def _new_port_id(self, port_id: str, suffix: str) -> str:
+    def _port_id(self, port_id: str, suffix: str) -> str:
         pid = port_id or f"{self._id}.{suffix}"
         if self.get_port(pid) is not None:
             raise ValueError(f"{self._id}: port '{pid}' exists.")
@@ -110,12 +103,14 @@ class BaseModel(ILinkableModel):
         elements: IElementSet = None,
         port_id: str = None,
         required: bool = True,
+        time_span: TimeSpan = None,
     ) -> IInput:
-        pid = self._new_port_id(port_id, quantity.name)
+        pid = self._port_id(port_id, quantity.name)
         port = BaseInput(
             pid,
             quantity,
             elements or ScalarElementSet(self._id),
+            time_span=time_span,
             owner=self,
             required=required,
         )
@@ -127,12 +122,14 @@ class BaseModel(ILinkableModel):
         quantity: Quantity,
         elements: IElementSet = None,
         port_id: str = None,
+        time_span: TimeSpan = None,
     ) -> IOutput:
-        pid = self._new_port_id(port_id, quantity.name)
+        pid = self._port_id(port_id, quantity.name)
         port = BaseOutput(
             pid,
             quantity,
             elements or ScalarElementSet(self._id),
+            time_span=time_span,
             owner=self,
         )
         self.add_output(port)
@@ -147,6 +144,7 @@ class BaseModel(ILinkableModel):
             inp.provider = None
             self._inputs.remove(inp)
             return True
+
         out = self.get_output(port_id)
         if out is not None:
             out.clear_adapters()
@@ -163,62 +161,64 @@ class BaseModel(ILinkableModel):
                 f"{self._id}: model is FAILED ({self._last_error}); "
                 f"call finish() before re-initializing."
             )
-        self._fire(CallbackEvent.BEFORE_INITIALIZE)
+        self._fire(ModelEvent.BEFORE_INITIALIZE)
         try:
             self._do_initialize()
         except Exception as e:
             self._fail(e)
             raise
         self._status = ModelStatus.READY
-        self._fire(CallbackEvent.AFTER_INITIALIZE)
+        self._fire(ModelEvent.AFTER_INITIALIZE)
 
     def _do_initialize(self):
         """Subclass hook: build internal structures."""
+        pass
 
     def validate(self) -> list[str]:
         return []
 
     def prepare(self):
-        self._fire(CallbackEvent.ON_PREPARE)
+        self._fire(ModelEvent.ON_PREPARE)
 
-    def update(self, inquirers: list[IOutput] = None) -> ModelStatus:
+    def update(self, inquirers: list[IOutput] = None):
         if self._status in (ModelStatus.DONE, ModelStatus.FAILED):
             return self._status
         self._status = ModelStatus.RUNNING
-        self._fire(CallbackEvent.BEFORE_UPDATE)
+
+        self._fire(ModelEvent.BEFORE_UPDATE)
         try:
             self._do_update(inquirers)
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             self._fail(e)
             return self._status
+
         if self._status == ModelStatus.RUNNING:
             self._status = ModelStatus.READY
-        self._fire(CallbackEvent.AFTER_UPDATE)
+        self._fire(ModelEvent.AFTER_UPDATE)
         return self._status
 
-    def _do_update(self, inquirers: list[IOutput] = None):
+    def _do_update(self, inquirers=None):
         """Subclass hook: advance one step."""
+        pass
 
     def finish(self):
         try:
             self._do_finish()
         finally:
-            self._fire(CallbackEvent.ON_FINISH)
+            self._fire(ModelEvent.ON_FINISH)
             self._status = ModelStatus.CREATED
             self._last_error = ""
 
     def _do_finish(self):
         """Subclass hook: release resources, flush outputs."""
+        pass
 
     # -- failure handling ---------------------------
 
     def _fail(self, exc: Exception):
         self._status = ModelStatus.FAILED
         self._last_error = f"{type(exc).__name__}: {exc}"
-        self._fire(
-            CallbackEvent.ON_ERROR,
-            error=self._last_error,
-        )
+        self._fire(ModelEvent.ON_ERROR, error=self._last_error)
 
     def get_last_error(self) -> str:
         return self._last_error
@@ -226,7 +226,7 @@ class BaseModel(ILinkableModel):
     def mark_done(self):
         self._status = ModelStatus.DONE
 
-    def mark_failed(self, message: str = ""):
+    def mark_failed(self, message=""):
         self._status = ModelStatus.FAILED
         if message:
             self._last_error = message
