@@ -1,218 +1,264 @@
-# 项目开发计划
+# 项目开发路线图
 
-本文是可执行的功能开发计划。每个功能项原则上对应一个独立 feature 分支，包含明确的范围、依赖和验收条件。当前接口尚未冻结，计划中允许进行契约调整。
+本文是 YunmengEnvs 的可执行开发路线图。规划以三个递进研究课题为主线，将每项工作拆分为可独立建立 feature 分支、独立验收的功能模块。接口尚未冻结，允许通过参考实现调整契约。
 
-## 1. 开发策略
+## 1. 研究主线与成果目标
 
-### 长期目标
+### 博士研究主线
 
-建设配置驱动、AI 原生、可验证、可集成的环境流体智能建模与计算框架，覆盖：
+> **面向城市复合洪涝的可信机理—AI 协同建模与自主推演。**
 
-- 一二维水动力、水文、水质及其他环境流体算法研究；
-- AI 算子、AI 求解器、AI 率定和多保真计算；
-- 水文—管网—河道—地表—地下水模型集成；
-- 运行时监控、全局状态图和 LLM 分析报告；
-- 城市洪涝、水库群和闸泵站优化调度。
-
-### 近期主线
-
-1. 核心接口、配置、实验与监控底座；
-2. 一维水动力/水文 AI 率定垂直链路；
-3. 二维水动力 GPU 与 AI 求解垂直链路；
-4. 一二维集成和城市洪涝场景；
-5. LLM 分析、验证反馈与优化调度。
-
-同一阶段只保留少量活跃分支。长期方向通过接口扩展点和参考算例保留，不同时展开完整实现。
-
-### 分支约定
-
-- 分支名：`feature/<领域>-<功能>`；
-- 一个分支只解决一个可独立验收的功能；
-- 接口调整与大规模实现分开提交；
-- 新算法至少附带一个最小数值测试和一个参考算例；
-- 新运行模块同步提供事件、指标和报告接入；
-- 文档、配置 Schema、测试和实现同步更新。
-
-## 2. 里程碑与依赖
+三个研究阶段分别解决参数反演、耦合求解和自主推演问题：
 
 ```text
-M0 文档、配置、运行身份和契约测试
-  └─ M1 核心状态、算子、时间推进、求解控制与运行时事件
-       ├─ M2 一维模型 + AI 率定 + 神经修正
-       │    └─ 论文方向 A：可微/代理辅助率定与跨事件泛化
-       ├─ M3 二维 GPU + AI 求解 + 不确定性回退
-       │    └─ 论文方向 B：守恒多保真机理—神经求解
-       └─ M4 模型时间、组合、适配、一二维耦合与城市洪涝
-M1 + M2/M3 的结构化证据
-  └─ M5 LLM 配置分析、结果报告与验证反馈
-       └─ 论文方向 C：领域中间表示与可验证自主建模
-M3 + M4
-  └─ M6 水库群和闸泵站优化调度
-M7 三维、水质、LBM、JAX 与分布式扩展按研究需求启动
+R1：噪声与缺测下的代理辅助稳健率定
+  解决反问题，建立多事件数据、率定和泛化评价基础
+        ↓
+R2：守恒约束多保真神经修正的管网—地表耦合模拟
+  解决正问题，形成博士核心数值算法贡献
+        ↓
+R3：领域中间表示与运行证据图驱动的可验证自主推演
+  解决模型自动构建、运行验证和决策分析，形成前沿特色
 ```
 
-## 3. 接口演进工作包
+### 2028 年申请时的目标成果组合
 
-这些工作包优先于大规模模型开发，并通过参考实现验证。
+| 研究阶段 | 目标成果形态 | 主要证明 |
+|---|---|---|
+| R1 | 论文正式录用或发表 | 能独立提出并完成一项可复现的 AI 率定研究 |
+| R2 | 核心实验完成并投稿 | 具备持续的数值方法与博士研究深度 |
+| R3 | 原型、任务集和初步结果 | 具备清晰的创新方向和后续研究可行性 |
 
-| 建议分支                                  | 接口调整                                                                | 验收条件                                                       |
-| ----------------------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `feature/core-state-context`              | 定义 `State`、`FieldSet`、`EvaluationContext`，明确当前、历史和阶段状态 | 同一算子可对当前状态、RK 阶段状态和 Newton 迭代状态求值        |
-| `feature/equation-discretization-binding` | 方程语义项与 FDM/FVM、格式和 AI 参数分离；编译职责移出纯方程声明        | 同一方程配置可切换两种扩散离散而不修改方程定义                 |
-| `feature/operator-contract-v1`            | 算子采用显式状态输入；元数据声明输入、输出、维度、后端和可微能力        | 最小算子无需了解 Scheduler、Model 或 LLM                       |
-| `feature/time-advance-contract`           | 空间贡献与时间推进分离                                                  | 后向 Euler 与 Crank–Nicolson 复用同一空间算子                  |
-| `feature/solver-public-contract`          | 收缩求解器必需方法，装配、训练、快照作为可选能力                        | 新固定方程求解器只实现必要的生命周期与状态接口                 |
-| `feature/backend-capability-matrix`       | 声明后端、设备、梯度、批量和 JIT 支持                                   | 不支持的能力在初始化时给出明确错误，文档自动或半自动生成能力表 |
-| `feature/estimation-contract-v1`          | 统一参数命名、边界、运行、重置和模型级率定接口                          | DDS 与梯度率定驱动同一目标，无旧命名适配分支                   |
-| `feature/model-time-contract`             | 明确当前时间、目标时间、内部子步和数据时间语义                          | 两个不同本地步长模型能按目标时刻交换数据                       |
-| `feature/coupling-semantics-v1`           | 分离数据连接、迭代执行、模型类型和控制角色                              | 代理模型无需新增耦合类型即可替换物理模型                       |
-| `feature/snapshot-semantics`              | 区分 TrialState、SolverState 和 Checkpoint                              | 分别通过试验重置、耦合回滚和跨进程恢复测试                     |
+三篇论文不要求同时完成或录用。阶段出口以科学证据为准，不以功能数量为准。
 
-## 4. M0：项目与实验基础
+## 2. 开发原则
 
-目标：统一文档、配置、运行身份、实验产物和质量入口。
+- **一个研究问题对应一组必要功能**：不为论文之外的模型库扩张占用关键时间。
+- **先建立可信基线**：机理模型、传统率定和普通代理必须先于复杂 AI 方法。
+- **独立测试不参与调参**：最终测试事件、地形和工况不参与训练或模型选择。
+- **接口随参考实现收敛**：每项核心契约至少由两个算法或场景验证。
+- **运行证据是公共基础设施**：三个课题复用同一 `run_id`、事件、指标、图和报告体系。
+- **LLM 不代替数值判断**：确定性程序负责验证、评分和动作，LLM 负责工具组织、解释和报告。
+- **每个 feature 可独立验收**：范围、依赖、测试、文档和产物完整后再合并。
+
+## 3. 总体依赖
+
+```text
+R0 共享研究底座
+  ├─ R1 代理辅助稳健率定
+  │    ├─ 多事件数据集与模型工件 ───────────────┐
+  │    └─ 率定和泛化基准 ───────────────┐       │
+  ├─ R2 守恒多保真神经修正              │       │
+  │    ├─ 一二维耦合与 AI 求解基准 ─────┼───────┤
+  │    └─ AI 监控、OOD 与回退证据 ──────┼───────┤
+  └─ 基础运行事件与实验产物             │       │
+       └────────────────────────────────┴───────┴─→ R3 可验证自主推演
+
+R1 + R2 + R3 形成的方法与场景
+  └─ 后续优化调度、JOSS、三维、水质、LBM、JAX 和分布式扩展
+```
+
+## 4. R0：共享研究底座
+
+目标：建立三个课题共同使用的配置、实验、观测、接口和运行证据基础。R0 只开发支撑近期研究的最小集合，不单独追求完整框架。
+
 | 建议分支 | 功能范围 | 验收标准 | 依赖 |
 |---|---|---|---|
-| `feature/docs-information-architecture` | 重建首页、导航、愿景、架构、AI、监控、LLM 和开发计划 | 文档构建通过，无失效导航和空占位主页 | 无 |
-| `feature/run-context-identity` | 定义 `run_id`、组件实例 ID、父级关系、配置摘要和代码版本 | 同次运行的日志、结果、图和报告可用同一 `run_id` 关联 | 无 |
-| `feature/config-schema-strict` | 为场景、模型、求解器、算子和任务建立版本化 Schema；未知字段报错 | 拼写错误、缺字段和非法引用均产生带配置路径的诊断 | 无 |
-| `feature/experiment-artifact-layout` | 统一配置快照、种子、权重、数据、指标、图和报告目录规范 | 同一实验可重复运行并准确定位全部输入输出 | run-context |
-| `feature/contract-test-toolkit` | 提供算子、求解器、参数、快照、后端和生命周期测试基类/工具 | 一个外部示例组件可复用契约测试 | core-state-context |
-| `feature/test-pyramid-separation` | 区分单元测试、契约测试、数值验证、训练实验和工程场景 | 快速测试与长时训练可独立执行，失败由断言决定 | contract-test-toolkit |
+| `feature/run-context-identity` | 定义 `run_id`、组件实例 ID、父级关系、配置摘要和代码版本 | 日志、结果、图和报告可由同一 `run_id` 关联 | 无 |
+| `feature/config-schema-strict` | 建立版本化场景、模型、率定和实验 Schema；未知字段报错 | 拼写错误、缺字段和非法引用均产生带路径的诊断 | 无 |
+| `feature/experiment-artifact-layout` | 统一配置快照、种子、数据、权重、指标、图和报告目录 | 实验可重复运行并定位全部输入输出 | run-context |
+| `feature/test-pyramid-separation` | 区分单元、契约、数值验证、训练实验和工程场景 | 快速测试与长时实验可独立运行，结果由断言决定 | 无 |
+| `feature/core-state-context` | 定义 `State`、`FieldSet` 和 `EvaluationContext` | 同一算子可对当前、阶段和迭代状态求值 | 无 |
+| `feature/operator-contract-v1` | 算子采用显式状态输入，声明输入、输出、后端和可微能力 | 新算子无需了解 Model、Scheduler 或 LLM | core-state-context |
+| `feature/base-solver-pipeline` | 下沉边界、算子遍历、求解、提交、状态和回调公共流程 | FDM/FVM/混合求解器不再复制完整 `step()` | operator-contract |
+| `feature/estimation-contract-v1` | 统一参数名称、边界、运行、重置和模型级率定接口 | DDS 与代理率定驱动同一目标，无旧命名适配 | base-solver-pipeline |
+| `feature/observation-dataset-contract` | 站点、断面、轨迹、多事件、噪声、缺测和时间对齐 | 训练、验证和最终测试可按事件严格隔离 | artifact-layout |
+| `feature/runtime-event-core` | 定义统一事件、组件、时间、指标、严重度和证据引用 | Model、Solver、Estimator 产生同构事件 | run-context |
+| `feature/runtime-probes-basic` | 采集生命周期、耗时、残差、极值、NaN/Inf 和错误 | `off/basic` 可切换，TRAIN 不引入计算图依赖 | runtime-event-core |
+| `feature/run-summary-report` | 无 LLM 生成配置、性能、率定、事件和结果摘要 | 一次参考实验生成可独立阅读的报告 | runtime-probes-basic |
 
-**阶段出口**：新贡献者能从文档理解项目边界；每次实验有唯一身份和可复现产物；测试不再只打印 PASS/FAIL。
+**阶段出口**：一份配置和一组数据可以重复生成相同实验、指标、图和报告；后续论文功能共享这些产物。
 
-## 5. M1：核心计算与运行时观测底座
+## 5. R1：泛化感知的代理辅助稳健率定
 
-目标：冻结 Core Contract v0.1 的候选语义，并形成最小全局运行视图。
+### 论文课题
 
-| 建议分支                            | 功能范围                                                      | 验收标准                                               | 依赖                         |
-| ----------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------ | ---------------------------- |
-| `feature/datahub-state-history`     | 将当前状态访问、历史缓冲和派生缓存职责分开                    | 当前场、历史场和 TRAIN 图行为均有独立测试              | core-state-context           |
-| `feature/base-solver-pipeline`      | 下沉边界、算子遍历、求解、提交、状态和回调公共流程            | FDM/FVM/混合求解器不再复制完整 `step()`                | operator/time-advance        |
-| `feature/linear-solver-controls`    | 统一算法选择、`x0`、容差、最大迭代、预条件和诊断结果          | CG/直接法实验返回残差、迭代数和收敛原因                | core-state-context           |
-| `feature/nonlinear-solver-baseline` | 增加 Picard 或 Newton 参考路径及收敛策略                      | 一个非线性扩散算例可独立更换外层求解策略               | time-advance/linear-controls |
-| `feature/runtime-event-core`        | 定义 `RuntimeEvent`、级别、时间、组件、指标、严重度和证据引用 | Scheduler、Model、Solver 产生同构事件                  | run-context                  |
-| `feature/runtime-probes-basic`      | 采集生命周期、步耗时、当前时间、残差、极值、NaN/Inf 和错误    | `off` 与 `basic` 模式可切换，TRAIN 不引入图依赖        | runtime-event-core           |
-| `feature/runtime-state-graph`       | 构建拥有、交换和执行关系；保存周期快照与事件流                | 可输出 JSON 图，定位到具体模型、求解器、算子和端口     | runtime-probes-basic         |
-| `feature/monitor-rules-supervisor`  | 阈值、滞回、异常事件与确定性动作分离                          | Monitor 不直接改状态；回退/减步/终止由 Supervisor 执行 | runtime-state-graph          |
-| `feature/run-summary-report`        | 无 LLM 生成配置摘要、性能、收敛、事件和结果指标报告           | 一次参考运行生成可独立阅读的 HTML 或 Markdown 报告     | runtime-state-graph          |
+> **Generalization-Aware Surrogate-Assisted Calibration of Urban Drainage Models under Noisy and Incomplete Observations**
 
-**阶段出口**：核心算法可替换，公共步进唯一，线性求解可诊断，运行证据可查询，监控采样不会强制每步主机同步。
+核心问题：代理辅助率定能否减少真实模型调用，同时提高噪声、缺测和未见降雨事件下的稳健性。
 
-## 6. M2：一维模型、AI 算子与 AI 率定
+### 功能分支
 
-目标：形成“配置—观测—率定/训练—独立验证—预报—报告”的第一条完整科研链路。
+| 建议分支 | 功能范围 | 验收标准 | 依赖 |
+|---|---|---|---|
+| `feature/urban-drainage-reference-model` | 建立自研或外部一维排水参考模型及标准调用适配 | 标准算例通过，多事件可批量运行，模型版本可追踪 | R0 |
+| `feature/calibration-baseline-dds` | 完成 DDS/差分进化等传统率定基线 | 单参数和多参数率定通过，越界与重置行为正确 | estimation-contract/reference-model |
+| `feature/noise-missing-observation-generator` | 生成可控噪声、随机/连续缺测和观测布局方案 | 噪声与缺测配置可复现，原始数据不被覆盖 | observation-dataset |
+| `feature/generalization-event-partition` | 建立率定、验证、最终测试事件划分和防泄漏检查 | 独立测试事件不参与训练、调参和代理选择 | observation-dataset |
+| `feature/surrogate-calibration-model` | 训练参数—响应代理，保存权重、归一化和数据版本 | 代理可独立评估，并通过真实模型复核 | calibration-baseline/partition |
+| `feature/active-learning-calibration` | 按误差、不确定性或信息增益选择下一组真实模型计算 | 相比随机采样减少达到同等误差的真实调用次数 | surrogate-calibration-model |
+| `feature/calibration-uncertainty-metrics` | 参数后验/集合、预测区间、覆盖率和失败率指标 | 指标与参考统计实现一致，报告包含不确定性 | surrogate/active-learning |
+| `feature/multievent-calibration-benchmark` | 合成孪生＋公开/实际管网，多噪声、缺测和独立事件实验 | 自动生成传统、普通代理和主动学习率定的统一结果表 | 本阶段前述功能 |
+| `feature/paper-a-artifacts` | 固定论文配置、数据、权重、图、表和英文报告输入 | 一条命令重建论文主要结果与关键图 | multievent-benchmark |
 
-| 建议分支                                   | 功能范围                                                          | 验收标准                                           | 依赖                           |
-| ------------------------------------------ | ----------------------------------------------------------------- | -------------------------------------------------- | ------------------------------ |
-| `feature/1d-transport-baseline`            | 一维对流—扩散—反应参考模型，统一物理参数与数值配置                | 解析解/制造解、收敛阶和守恒测试通过                | M1                             |
-| `feature/1d-river-hydrology-baseline`      | 一维河道或概念性水文参考模型，支持断面、入流、糙率/产流参数和观测 | 标准算例通过，至少一个多事件场景可用于独立率定验证 | M1/observation-dataset         |
-| `feature/boundary-context-timeseries`      | 时间序列、常数、 prescribed 与依赖状态边界上下文                  | 边界长度、单位、时间和状态访问有明确测试           | M1                             |
-| `feature/observation-dataset-contract`     | 站点/断面观测、轨迹、多事件数据、缺测和时间对齐                   | 训练、验证和测试可按事件严格隔离                   | artifact-layout                |
-| `feature/calibrator-api-unification`       | 统一 DDS 等无梯度率定与新参数契约                                 | 完成单参数和多参数率定，越界和重置行为正确         | estimation-contract            |
-| `feature/differentiable-calibration`       | 物理参数、初始场和指定边界的梯度率定                              | 梯度通过有限差分检查，结果与无梯度基线比较         | backend-capability/calibrator  |
-| `feature/ai-correction-operator-v1`        | 局部神经残差、归一化、零初始化、权重工件和可选守恒约束            | 纯物理等价初始化、训练前后和跨事件指标可复现       | observation/backend-capability |
-| `feature/surrogate-assisted-calibration`   | 代理模型、主动采样或贝叶斯优化，返回机理模型复核                  | 报告达到同等误差所需的真实模型调用次数             | calibrator/observation         |
-| `feature/ai-runtime-monitors`              | 修正幅度、loss、梯度范数、参数越界、输入偏移和模型版本监控        | 全局图可定位 AI 算子并显示当前模型版本             | ai-correction/runtime-graph    |
-| `feature/multievent-calibration-benchmark` | 多事件、多参数、噪声和稀疏观测基准                                | 包含 DDS、可微、代理辅助和混合率定的统一结果表     | 本阶段前述功能                 |
+### 必做对照与指标
 
-**阶段出口**：形成第一篇论文所需的可复现数据、强基线、消融实验和工程报告。
+- 对照：DDS/差分进化、集合或贝叶斯基线、普通代理、主动学习代理；
+- 消融：单事件/多事件、固定划分/泛化感知评估、随机/主动采样；
+- 指标：水位与流量误差、洪峰与峰现时间、跨事件退化、参数区间覆盖率、真实模型调用次数和失败率。
 
-## 7. M3：二维 GPU 与 AI 求解器
+**阶段出口**：论文一的英文稿、可复现 benchmark、代码 release 和一套可用于申博陈述的初步结果。
 
-目标：建立可信二维基线，再研究 AI 加速、闭合和代理路径。
+## 6. R2：守恒约束多保真神经修正与耦合求解
 
-| 建议分支                              | 功能范围                                          | 验收标准                                           | 依赖                           |
-| ------------------------------------- | ------------------------------------------------- | -------------------------------------------------- | ------------------------------ |
-| `feature/2d-shallow-water-baseline`   | 二维结构化浅水方程、湿干处理、边界和参考格式      | 经典解析/文献算例、守恒、网格收敛和稳定性验证通过  | M1                             |
-| `feature/2d-gpu-performance`          | Torch 或 JAX 候选后端、设备常驻、性能剖析和批处理 | 给出 CPU/GPU、网格规模、每步耗时、显存和加速比     | 2d-baseline/backend-capability |
-| `feature/2d-ai-closure`               | 地形、阻力或粗网格闭合的神经修正及物理约束        | 跨地形、边界和网格测试；报告守恒和极值行为         | 2d-gpu/ai-correction           |
-| `feature/learned-solver-acceleration` | 学习初始猜测、预条件或粗网格修正                  | 精度容差不放松，比较迭代数、总耗时和失败回退       | 2d-gpu/linear-controls         |
-| `feature/neural-surrogate-solver`     | 一个全代理求解器参考实现及统一权重加载            | 通过求解器生命周期测试，可与混合求解器公平比较     | 2d-gpu/observation             |
-| `feature/uncertainty-ood-fallback`    | 不确定性、分布外检测、滞回和物理回退              | 构造分布内外工况，评估覆盖率、误报、漏报和回退结果 | ai-runtime-monitors/surrogate  |
-| `feature/multifidelity-solver-policy` | 一维/二维、粗/细网格和代理/机理路径选择           | 在给定精度和时限下与单一路径比较成本与风险         | uncertainty-fallback           |
-| `feature/2d-ai-benchmark-report`      | 固定数据、权重、配置、图表和消融实验              | 一键重建论文主要表格和图，运行时证据完整           | 本阶段前述功能                 |
+### 论文课题
 
-**阶段出口**：形成博士主线所需的核心方法、二维验证和精度—速度—风险证据。
+> **Conservation-Constrained Multi-Fidelity Neural Correction for Coupled Sewer–Surface Flood Modeling with Out-of-Distribution Fallback**
 
-## 8. M4：模型集成与一二维耦合
+核心问题：神经修正能否提高管网—地表耦合模型的精度和速度，同时保持守恒、稳定及分布外可控性。
 
-目标：验证 OpenMI 风格接口，形成可组合的水文与水动力模型图。
+### 功能分支
 
-| 建议分支                              | 功能范围                                               | 验收标准                                     | 依赖                         |
-| ------------------------------------- | ------------------------------------------------------ | -------------------------------------------- | ---------------------------- |
-| `feature/model-lifecycle-time-v1`     | 对齐模型状态机、当前时间、目标时间和内部子步           | 生命周期、结束、失败和重初始化契约测试通过   | model-time-contract          |
-| `feature/composition-scheduler-v1`    | 统一 Composition、LinkSpec、ExecutionPlan 和 Scheduler | DAG、LOOP、非法环、失败传播和回滚有契约测试  | model-lifecycle-time         |
-| `feature/exchange-adapters-v1`        | 单位、时间、点/面/区域和自定义保守映射                 | 单位错误被拒绝，时间语义明确，映射误差可查询 | composition-scheduler        |
-| `feature/1d-2d-conservative-coupling` | 河道—地表水位/流量交换和守恒控制                       | 耦合总水量误差、界面稳定性和独立模型对照达标 | exchange-adapters/M2/M3      |
-| `feature/surrogate-linkable-model`    | 将代理求解器封装为同端口模型组件                       | 物理与代理组件可在同一场景配置中互换         | surrogate-solver/composition |
-| `feature/integrated-runtime-graph`    | 展示跨模型交换、版本、时间差、适配和回退               | 可从全局图定位交换阻塞和耦合误差来源         | runtime-graph/composition    |
-| `feature/urban-flood-reference-case`  | 水文/管网/河道/二维地表中选取可验证的最小组合          | 历史或公开事件复盘、指标、关键点和报告完整   | 本阶段前述功能               |
+| 建议分支 | 功能范围 | 验收标准 | 依赖 |
+|---|---|---|---|
+| `feature/time-advance-contract` | 空间贡献与时间推进分离 | 后向 Euler 与 Crank–Nicolson 复用同一空间算子 | operator-contract |
+| `feature/linear-solver-controls` | 统一算法、初值、容差、预条件和收敛诊断 | 返回残差、迭代数和收敛原因 | core-state-context |
+| `feature/2d-shallow-water-baseline` | 二维结构化浅水方程、湿干处理、边界和参考格式 | 经典算例、守恒、网格收敛和稳定性验证通过 | time-advance/linear-controls |
+| `feature/2d-gpu-performance` | 设备常驻、后端选择、性能剖析和批处理 | 给出 CPU/GPU、网格规模、耗时、显存和加速比 | 2d-baseline |
+| `feature/model-time-contract` | 明确模型当前时间、目标时间、内部子步和交换时间语义 | 不同本地步长模型可按目标时刻交换数据 | R0 |
+| `feature/composition-exchange-v1` | 统一 Composition、端口、适配、执行顺序和 LOOP 回滚 | DAG、非法环、单位、时间和回滚测试通过 | model-time-contract |
+| `feature/1d-2d-conservative-coupling` | 管网/河道与地表的水位、流量交换和守恒控制 | 总水量与界面交换误差达标，通过独立模型对照 | composition-exchange/R1/2d-baseline |
+| `feature/multifidelity-training-dataset` | 组织一维、粗/细二维、观测和多工况数据 | 数据保真度、网格、工况和版本均可追踪 | R1/multievent-dataset |
+| `feature/conservation-neural-correction` | 通量形式神经修正、软约束和硬守恒投影对照 | 零初始化等价物理；报告精度、守恒、非负和稳定性 | multifidelity-dataset/operator-contract |
+| `feature/neural-surrogate-baseline` | 一个全代理求解器，用于与局部修正公平比较 | 与混合模型使用相同数据划分和评价指标 | multifidelity-dataset |
+| `feature/ai-runtime-monitors` | 修正比例、输入偏移、不确定性、守恒和模型版本监控 | 可在运行证据中定位 AI 行为和异常 | conservation-correction/runtime-probes |
+| `feature/uncertainty-ood-fallback` | 分布外检测、滞回、物理回退和恢复 | 报告覆盖率、误报、漏报及回退后误差 | ai-runtime-monitors |
+| `feature/multifidelity-solver-policy` | 一维/二维、粗/细网格和代理/机理路径选择 | 在给定精度和时限下比较单一路径与自适应路径 | uncertainty-ood-fallback |
+| `feature/paper-b-artifacts` | 固定多保真配置、权重、消融、性能和风险报告 | 一键重建论文主要图、表和回退时间线 | 本阶段前述功能 |
 
-**阶段出口**：Integration Contract v0.1 冻结候选；模型集成由真实耦合算例验证。
+### 必做对照与指标
 
-## 9. M5：LLM 配置分析与结果报告
+- 对照：一维、机理耦合、粗网格、纯代理、无约束修正、无回退混合模型；
+- 独立测试：未见降雨、暴雨—风暴潮组合、不同地形、网格、时间步和长时程；
+- 指标：洪涝范围、水深、流量、总质量、界面交换误差、加速比、显存、OOD 误报/漏报和回退后误差。
 
-目标：基于结构化证据完成从配置到结果的智能分析，再逐步引入验证反馈自主建模。
+**阶段出口**：论文二的完整方法与实验、二维可验证基线、混合求解 release 和博士核心研究证据。
 
-| 建议分支                              | 功能范围                                                   | 验收标准                                             | 依赖                         |
-| ------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------- | ---------------------------- |
-| `feature/config-static-analyzer`      | Schema、单位、边界覆盖、参数、网格、时间、稳定性和资源预估 | 每项结论包含规则 ID、配置路径、证据和严重度          | config-schema                |
-| `feature/analysis-tool-api`           | 提供配置、运行图、事件、指标、关键点、情景和工件查询工具   | LLM 无需解析原始日志即可获取结构化证据               | runtime-graph/run-summary    |
-| `feature/llm-config-analysis`         | 生成合理性、质量、风险和预评估报告                         | 硬性错误由验证器判定；LLM 推断与事实分栏             | config-analyzer/tool-api     |
-| `feature/result-keypoint-analysis`    | 总体评估、站点/断面/区域/时段分析、峰值和情景对比          | 所有数值可由工具复算，报告附曲线与数据引用           | tool-api                     |
-| `feature/report-provenance`           | 报告关联 run、配置、代码、数据、权重、图和指标版本         | 报告中的事实可追溯到具体证据                         | result-keypoint              |
-| `feature/verification-feedback-agent` | LLM 生成受约束的方程/模型图/实验计划，执行验证并修正       | 建立任务集，评价完成率、验证通过率、人工修改和复现率 | 本阶段前述功能及稳定核心接口 |
-| `feature/llm-analysis-evaluation`     | 构造配置错误、数值异常和结果解释基准                       | 报告幻觉、错误漏检和错误修正均有定量评估             | verification-feedback-agent  |
+## 7. R3：领域中间表示与运行证据图驱动的自主推演
 
-**阶段出口**：LLM 的研究价值体现在领域中间表示、验证反馈和可复现任务集，而非单纯文本生成。
+### 论文课题
 
-## 10. M6：优化调度与闭环应用
+> **Verification-Guided Autonomous Flood Scenario Modeling Using Domain Intermediate Representations and Runtime Evidence Graphs**
 
-目标：在可信模型与代理基础上支持水库群和闸泵站联合调度。
+核心问题：LLM 能否在形式化模型表达、工具调用和数值验证反馈约束下，自主完成可复现的洪涝场景构建、推演和决策分析。
 
-| 建议分支                                     | 功能范围                                     | 验收标准                                    | 依赖                            |
-| -------------------------------------------- | -------------------------------------------- | ------------------------------------------- | ------------------------------- |
-| `feature/control-action-contract`            | 决策变量、控制端口、动作时间、约束和人工确认 | 控制动作与模型状态、参数和观测量明确区分    | model-time-contract             |
-| `feature/optimization-problem-schema`        | 目标、约束、决策空间、情景和评价指标配置化   | 同一问题可切换至少两种优化算法              | control-action                  |
-| `feature/surrogate-accelerated-optimization` | 代理加速评价、高保真复核和主动采样           | 比较优化收益、真实模型调用次数和约束违背    | surrogate-model/optimization    |
-| `feature/multiobjective-reservoir-gate`      | 防洪、供水、生态等多目标及闸泵约束           | 输出 Pareto 方案、约束检查和可解释对比      | optimization/urban-case         |
-| `feature/closed-loop-evaluation`             | 预报—推演—评估—执行建议—事后复盘             | 全链路有 run ID、审批、动作、结果和偏差记录 | integrated-graph/multiobjective |
+### 功能分支
 
-## 11. M7：算法与规模扩展
+| 建议分支 | 功能范围 | 验收标准 | 依赖 |
+|---|---|---|---|
+| `feature/domain-ir-spec` | 定义 EquationSpec、OperatorSpec、ModelGraph、ScenarioSpec、ExperimentSpec 和 DecisionSpec | IR 可验证、可序列化并映射到实际配置 | config-schema |
+| `feature/config-static-analyzer` | Schema、单位、边界、参数、网格、稳定性和资源预评估 | 每项结论包含规则 ID、配置路径、证据和严重度 | domain-ir-spec |
+| `feature/runtime-state-graph` | 构建配置—组件—运行—结果—事件的拥有、交换和执行图 | 可输出 JSON 图，覆盖 AI 回退和实际运行路径 | runtime-probes-basic |
+| `feature/analysis-tool-api` | 提供配置、图、事件、指标、关键点、情景和工件查询 | LLM 无需解析原始日志即可获取结构化证据 | runtime-state-graph/run-summary |
+| `feature/decision-indicator-score` | 水深、提前量、超警历时、暴露度、不确定性评分和区间预案 | 相同输入产生相同评分与预案，规则可审计 | analysis-tool-api |
+| `feature/verification-feedback-agent` | LLM 生成受约束 IR，调用验证和计算工具并根据失败反馈修正 | 完成配置纠错、场景构建和实验执行任务集 | domain-ir/config-analyzer/tool-api |
+| `feature/result-keypoint-analysis` | 总体、站点、断面、区域、时段、峰值和情景对比 | 所有数值可由工具复算并附数据引用 | analysis-tool-api |
+| `feature/llm-decision-report` | 生成配置、运行、结果、评分和预案的可追溯报告 | 事实、推断和建议分栏，LLM 不修改评分与动作 | decision-score/keypoint-analysis |
+| `feature/autonomous-scenario-benchmark` | 建立配置错误、场景构建和决策分析任务集及对照方法 | 比较直接生成、Schema、工具和完整验证反馈 | 本阶段前述功能 |
+| `feature/report-provenance` | 关联 run、配置、代码、数据、权重、图、指标和报告版本 | 报告事实可追溯到具体证据 | llm-decision-report |
 
-这些分支用于验证架构扩展性，按研究和实际需求启动。
+### 必做对照与指标
 
-| 建议分支                                 | 验证目标                             | 最小验收                                   |
-| ---------------------------------------- | ------------------------------------ | ------------------------------------------ |
-| `feature/water-quality-extension`        | 源汇、反应、多变量和水动力—水质集成  | 一个对流扩散反应及一个耦合算例             |
-| `feature/lbm-reference-solver`           | 非 PDE 项装配型算法与格子领域结构    | 一个标准 LBM 算例，不强求复用 FEM/FVM 网格 |
-| `feature/3d-reference-solver`            | 三维场、稀疏求解、内存和后端扩展     | 一个三维标准算例及规模性能报告             |
-| `feature/jax-functional-kernel`          | 纯函数状态转移、JIT、grad 和批量能力 | 一个参考算子与求解路径通过 JAX 变换        |
-| `feature/distributed-partition-baseline` | 分区、halo、通信和并行诊断           | 一个二维算例的并行一致性与扩展性测试       |
+- 对照：LLM 直接生成、LLM＋Schema、LLM＋工具、完整 IR＋证据图＋验证反馈；
+- 指标：配置有效率、数值验证通过率、任务完成率、规则执行一致率、事实准确率、证据覆盖率、人工修改次数、复现率和调用成本；
+- 决策评价：误报、漏报、提前量、代价敏感损失和预案执行一致性。
 
-## 12. 论文与开题对应关系
+**阶段出口**：论文三的原型系统、公开任务集、消融结果和申博研究计划的前沿特色。
 
-| 成果             | 核心问题                                                          | 依赖功能                 |
-| ---------------- | ----------------------------------------------------------------- | ------------------------ |
-| 论文 A：AI 率定  | 可微、代理辅助和混合率定是否在跨事件与稀疏观测下具有优势          | M2 全部                  |
-| 论文 B：AI 求解  | 守恒神经修正、多保真加速和不确定性回退能否兼顾精度、速度与风险    | M3 全部                  |
-| 论文 C：自主建模 | 领域中间表示与数值验证反馈能否提高 LLM 建模的正确性和可复现性     | M5 全部，复用 M2/M3 场景 |
-| 开题主线         | 面向河网—地表或沿海城市洪涝的可信多保真机理—AI 协同建模与自主推演 | M2、M3、M4，M5 作为特色  |
+## 8. 后续扩展
 
-框架功能不直接替代科学贡献。论文应围绕方法、强基线、独立验证、适用边界和不确定性展开。
+以下方向不进入前三篇论文的关键路径，按研究需要启动。
 
-## 13. 每个 feature 的完成定义
+| 建议分支 | 扩展目标 | 启动条件 |
+|---|---|---|
+| `feature/differentiable-calibration` | 物理参数、初始场和边界的可微率定 | R1 完成且存在明确梯度优势假设 |
+| `feature/learned-solver-acceleration` | 学习初值、预条件或粗网格修正 | R2 基线稳定且线性求解成为瓶颈 |
+| `feature/control-action-contract` | 决策变量、控制端口、动作时间和人工确认 | 决策评分和预案模型已验证 |
+| `feature/surrogate-accelerated-optimization` | 代理加速优化、高保真复核和主动采样 | R1/R2 代理可信 |
+| `feature/multiobjective-reservoir-gate` | 防洪、供水、生态等多目标优化 | 有真实调度场景与约束数据 |
+| `feature/water-quality-extension` | 源汇、反应和水动力—水质耦合 | 核心多场接口经 R2 验证 |
+| `feature/lbm-reference-solver` | 非 PDE 项装配型算法和格子领域结构 | 需要检验算法兼容性 |
+| `feature/jax-functional-kernel` | 纯函数状态转移、JIT、grad 和批量 | 后端能力确有 JAX 需求 |
+| `feature/3d-reference-solver` | 三维场、稀疏求解、内存和性能扩展 | 有三维科学问题 |
+| `feature/joss-release-preparation` | 稳定 release、研究使用证据、公开开发史和软件论文 | R1/R2 已被真实研究使用 |
 
-一个功能分支只有同时满足以下条件才合并：
+## 9. 接口冻结门槛
 
-- 范围：只包含计划内功能，接口变更有简要设计记录；
-- 实现：公共路径无重复实现，错误信息包含组件和配置上下文；
-- 测试：单元、契约或数值验证与功能相匹配，结果由断言判定；
-- 文档：状态标记、配置、接口和使用示例同步更新；
-- 可复现：配置、种子、数据、权重和结果引用完整；
-- 可观测：新运行模块接入必要事件和性能指标；
-- 验证：数值算法提供守恒、收敛、解析解或公开算例中的适用证据；
-- AI：提供训练/验证/测试隔离、基线、权重工件和运行行为指标；
-- LLM：事实、推断和建议可区分，数值结论可由工具复算。
+接口按研究证据逐步冻结：
+
+| 契约包 | 冻结前必须通过的验证 |
+|---|---|
+| Core Contract v0.1 | 两种空间算子、两种时间格式、统一求解器生命周期和线性求解诊断 |
+| Estimation Contract v0.1 | DDS、代理率定、多事件重置、参数边界和不确定性实验 |
+| AI Contract v0.1 | 神经修正、全代理对照、权重工件、运行监控和 OOD 回退 |
+| Integration Contract v0.1 | 一二维交换、不同本地步长、适配误差和 LOOP 回滚 |
+| Analysis Contract v0.1 | 运行图、分析工具、关键点、评分、证据报告和自主任务集 |
+
+冻结后通过配置版本、迁移说明和弃用周期演进。
+
+## 10. 每个 feature 的完成定义
+
+- **范围**：只包含计划内功能，接口变更有设计记录；
+- **实现**：公共流程无重复，错误包含组件和配置上下文；
+- **测试**：单元、契约或数值验证与功能匹配，结果由断言决定；
+- **复现**：配置、种子、数据、权重、代码和结果引用完整；
+- **观测**：新运行模块接入必要事件、性能和计算指标；
+- **数值**：提供守恒、收敛、解析解、公开算例或独立模型对照；
+- **AI**：提供数据隔离、强基线、消融、跨工况和分布外评价；
+- **决策**：评分、规则和动作确定可审计，并验证执行后果；
+- **LLM**：事实、推断和建议可区分，数值结论可由工具复算；
+- **文档**：更新能力状态、配置、接口、示例和论文产物索引。
+
+## 11. 当前执行顺序
+
+### 第一批：R1 必需底座
+
+1. `feature/run-context-identity`
+2. `feature/config-schema-strict`
+3. `feature/experiment-artifact-layout`
+4. `feature/test-pyramid-separation`
+5. `feature/observation-dataset-contract`
+6. `feature/estimation-contract-v1`
+7. `feature/urban-drainage-reference-model`
+8. `feature/calibration-baseline-dds`
+
+### 第二批：R1 论文方法
+
+9. `feature/generalization-event-partition`
+10. `feature/noise-missing-observation-generator`
+11. `feature/surrogate-calibration-model`
+12. `feature/active-learning-calibration`
+13. `feature/calibration-uncertainty-metrics`
+14. `feature/multievent-calibration-benchmark`
+15. `feature/paper-a-artifacts`
+
+### 第三批：R2 数值基线
+
+16. `feature/core-state-context`
+17. `feature/operator-contract-v1`
+18. `feature/time-advance-contract`
+19. `feature/2d-shallow-water-baseline`
+20. `feature/model-time-contract`
+21. `feature/1d-2d-conservative-coupling`
+
+R1 论文进入稳定实验后，可并行推进第三批中的二维基线；R3 只在 R1/R2 已产生可复用模型、数据和验证任务后启动。
+
+## 12. 投稿与软件发布路线
+
+- **论文一**：优先考虑环境建模、水文水动力方向的订阅制期刊；
+- **论文二**：优先考虑水环境、计算地学和环境建模方向的订阅制期刊；
+- **论文三**：优先考虑环境建模与科学计算工作流方向的订阅制期刊；
+- **JOSS**：待稳定 release、真实研究使用、公开开发史和文档完整后单独准备；
+- **开题材料**：以 R1 的录用成果、R2 的核心实验和 R3 的原型组成连续证据链。
+
+框架功能服务于科学贡献，论文重点始终是方法、强基线、独立验证、适用边界和不确定性。
