@@ -62,15 +62,19 @@ R1 + R2 + R3 形成的方法与场景
 
 目标：建立三个课题共同使用的配置、实验、观测、接口和运行证据基础。R0 只开发支撑近期研究的最小集合，不单独追求完整框架。
 
+具体工作包、依赖、双周排期和量化验收门禁见 [R0 共享研究底座：具体开发计划](R0.md)。
+
 | 建议分支 | 功能范围 | 验收标准 | 依赖 |
 |---|---|---|---|
 | `feature/run-context-identity` | 定义 `run_id`、组件实例 ID、父级关系、配置摘要和代码版本 | 日志、结果、图和报告可由同一 `run_id` 关联 | 无 |
 | `feature/config-schema-strict` | 建立版本化场景、模型、率定和实验 Schema；未知字段报错 | 拼写错误、缺字段和非法引用均产生带路径的诊断 | 无 |
 | `feature/experiment-artifact-layout` | 统一配置快照、种子、数据、权重、指标、图和报告目录 | 实验可重复运行并定位全部输入输出 | run-context |
 | `feature/test-pyramid-separation` | 区分单元、契约、数值验证、训练实验和工程场景 | 快速测试与长时实验可独立运行，结果由断言决定 | 无 |
-| `feature/core-state-context` | 定义 `State`、`FieldSet` 和 `EvaluationContext` | 同一算子可对当前、阶段和迭代状态求值 | 无 |
-| `feature/operator-contract-v1` | 算子采用显式状态输入，声明输入、输出、后端和可微能力 | 新算子无需了解 Model、Scheduler 或 LLM | core-state-context |
-| `feature/base-solver-pipeline` | 下沉边界、算子遍历、求解、提交、状态和回调公共流程 | FDM/FVM/混合求解器不再复制完整 `step()` | operator-contract |
+| `feature/core-state-context` | 定义 `State`、`FieldSet` 和 `EvaluationContext`，明确当前、历史、阶段和迭代状态 | 同一算子可对不同状态求值；参考路径支持 `new_state = advance(old_state, ...)` | 无 |
+| `feature/operator-contract-v1` | 以 `evaluate(state, context)` 替代隐式 DataHub 输入，声明空间贡献、后端和可微能力 | 新算子无需了解 Model、Scheduler 或 LLM；空间结果与时间格式无关 | core-state-context |
+| `feature/time-advance-contract` | 空间贡献与时间推进分离，时间推进器形成完整时间步系统 | 后向 Euler 与 Crank–Nicolson 复用同一空间算子；公共流水线不写死时间格式 | operator-contract |
+| `feature/equation-discretization-binding` | 方程语义项与 FDM/FVM、数值格式及 AI 参数分离，由独立绑定器选择实现 | 同一方程配置可切换两种扩散离散而不修改方程声明 | config-schema/operator-contract |
+| `feature/base-solver-pipeline` | 下沉边界、状态构造、算子遍历、时间推进、贡献装配、求解、提交和回调 | FDM/FVM/混合求解器不再复制完整 `step()`；显式状态转移通过回归 | time-advance/equation-binding |
 | `feature/estimation-contract-v1` | 统一参数名称、边界、运行、重置和模型级率定接口 | DDS 与代理率定驱动同一目标，无旧命名适配 | base-solver-pipeline |
 | `feature/observation-dataset-contract` | 站点、断面、轨迹、多事件、噪声、缺测和时间对齐 | 训练、验证和最终测试可按事件严格隔离 | artifact-layout |
 | `feature/runtime-event-core` | 定义统一事件、组件、时间、指标、严重度和证据引用 | Model、Solver、Estimator 产生同构事件 | run-context |
@@ -121,12 +125,11 @@ R1 + R2 + R3 形成的方法与场景
 
 | 建议分支 | 功能范围 | 验收标准 | 依赖 |
 |---|---|---|---|
-| `feature/time-advance-contract` | 空间贡献与时间推进分离 | 后向 Euler 与 Crank–Nicolson 复用同一空间算子 | operator-contract |
 | `feature/linear-solver-controls` | 统一算法、初值、容差、预条件和收敛诊断 | 返回残差、迭代数和收敛原因 | core-state-context |
 | `feature/2d-shallow-water-baseline` | 二维结构化浅水方程、湿干处理、边界和参考格式 | 经典算例、守恒、网格收敛和稳定性验证通过 | time-advance/linear-controls |
 | `feature/2d-gpu-performance` | 设备常驻、后端选择、性能剖析和批处理 | 给出 CPU/GPU、网格规模、耗时、显存和加速比 | 2d-baseline |
 | `feature/model-time-contract` | 明确模型当前时间、目标时间、内部子步和交换时间语义 | 不同本地步长模型可按目标时刻交换数据 | R0 |
-| `feature/composition-exchange-v1` | 统一 Composition、端口、适配、执行顺序和 LOOP 回滚 | DAG、非法环、单位、时间和回滚测试通过 | model-time-contract |
+| `feature/composition-exchange-v1` | 统一 Composition、端口、适配和执行；分离数据连接、迭代策略、模型角色与控制角色；默认复制交换 | DAG、非法环、单位、时间和回滚测试通过；代理无需新增耦合类型；内部 Mesh/Network 与交换 ElementSet 解耦 | model-time-contract |
 | `feature/1d-2d-conservative-coupling` | 管网/河道与地表的水位、流量交换和守恒控制 | 总水量与界面交换误差达标，通过独立模型对照 | composition-exchange/R1/2d-baseline |
 | `feature/multifidelity-training-dataset` | 组织一维、粗/细二维、观测和多工况数据 | 数据保真度、网格、工况和版本均可追踪 | R1/multievent-dataset |
 | `feature/conservation-neural-correction` | 通量形式神经修正、软约束和硬守恒投影对照 | 零初始化等价物理；报告精度、守恒、非负和稳定性 | multifidelity-dataset/operator-contract |
@@ -198,10 +201,10 @@ R1 + R2 + R3 形成的方法与场景
 
 | 契约包 | 冻结前必须通过的验证 |
 |---|---|
-| Core Contract v0.1 | 两种空间算子、两种时间格式、统一求解器生命周期和线性求解诊断 |
+| Core Contract v0.1 | 显式状态输入、函数式状态转移、方程—离散绑定、两种空间算子、两种时间格式、统一求解器生命周期和线性求解诊断 |
 | Estimation Contract v0.1 | DDS、代理率定、多事件重置、参数边界和不确定性实验 |
 | AI Contract v0.1 | 神经修正、全代理对照、权重工件、运行监控和 OOD 回退 |
-| Integration Contract v0.1 | 一二维交换、不同本地步长、适配误差和 LOOP 回滚 |
+| Integration Contract v0.1 | 一二维交换、不同本地步长、适配误差和 LOOP 回滚；默认复制交换；内部领域拓扑与交换 ElementSet 解耦；预留独立可微交换能力 |
 | Analysis Contract v0.1 | 运行图、分析工具、关键点、评分、证据报告和自主任务集 |
 
 冻结后通过配置版本、迁移说明和弃用周期演进。
@@ -221,37 +224,53 @@ R1 + R2 + R3 形成的方法与场景
 
 ## 11. 当前执行顺序
 
-### 第一批：R1 必需底座
+采用“核心契约链”和“R1 研究链”并行推进的方式。核心契约链防止后续返工，R1 研究链避免论文工作被接口建设完全阻塞。两条链在 `urban-drainage-reference-model` 和 `calibration-baseline-dds` 处汇合。
 
-1. `feature/run-context-identity`
-2. `feature/config-schema-strict`
-3. `feature/experiment-artifact-layout`
-4. `feature/test-pyramid-separation`
-5. `feature/observation-dataset-contract`
-6. `feature/estimation-contract-v1`
-7. `feature/urban-drainage-reference-model`
-8. `feature/calibration-baseline-dds`
+### A 链：核心契约优先
 
-### 第二批：R1 论文方法
+1. `feature/test-pyramid-separation`
+2. `feature/run-context-identity`
+3. `feature/config-schema-strict`
+4. `feature/core-state-context`
+5. `feature/operator-contract-v1`
+6. `feature/time-advance-contract`
+7. `feature/equation-discretization-binding`
+8. `feature/base-solver-pipeline`
+9. `feature/estimation-contract-v1`
 
-9. `feature/generalization-event-partition`
-10. `feature/noise-missing-observation-generator`
-11. `feature/surrogate-calibration-model`
-12. `feature/active-learning-calibration`
-13. `feature/calibration-uncertainty-metrics`
-14. `feature/multievent-calibration-benchmark`
-15. `feature/paper-a-artifacts`
+**A 链门禁**：同一空间算子通过两种时间格式、同一方程声明通过两种离散实现、四类现有算子通过显式状态契约后，才能将公共求解流程用于新模型。
 
-### 第三批：R2 数值基线
+### B 链：R1 数据与实验准备
 
-16. `feature/core-state-context`
-17. `feature/operator-contract-v1`
-18. `feature/time-advance-contract`
-19. `feature/2d-shallow-water-baseline`
-20. `feature/model-time-contract`
-21. `feature/1d-2d-conservative-coupling`
+1. `feature/experiment-artifact-layout`
+2. `feature/observation-dataset-contract`
+3. `feature/generalization-event-partition`
+4. `feature/noise-missing-observation-generator`
+5. `feature/runtime-event-core`
+6. `feature/runtime-probes-basic`
+7. `feature/run-summary-report`
 
-R1 论文进入稳定实验后，可并行推进第三批中的二维基线；R3 只在 R1/R2 已产生可复用模型、数据和验证任务后启动。
+B 链优先使用已有模型和只读数据，不另行建立一套配置、状态或率定语义。
+
+### 汇合：R1 论文方法
+
+1. `feature/urban-drainage-reference-model`
+2. `feature/calibration-baseline-dds`
+3. `feature/surrogate-calibration-model`
+4. `feature/active-learning-calibration`
+5. `feature/calibration-uncertainty-metrics`
+6. `feature/multievent-calibration-benchmark`
+7. `feature/paper-a-artifacts`
+
+### R2 数值基线
+
+1. `feature/linear-solver-controls`
+2. `feature/2d-shallow-water-baseline`
+3. `feature/model-time-contract`
+4. `feature/composition-exchange-v1`
+5. `feature/1d-2d-conservative-coupling`
+
+R1 论文进入稳定实验后，可并行推进 R2 数值基线；R3 只在 R1/R2 已产生可复用模型、数据和验证任务后启动。
 
 ## 12. 投稿与软件发布路线
 

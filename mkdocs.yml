@@ -6,6 +6,7 @@ nav:
       - "关于YunmengEnvs": README.md
       - "定位与愿景": Vision.md
       - "开发路线图": Roadmap.md
+      - "R0 具体开发计划": R0.md
 
 theme:
   name: material
