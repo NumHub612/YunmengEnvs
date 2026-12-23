@@ -62,6 +62,7 @@ class EstimationResult:
     metrics: dict[str, float] = field(default_factory=dict)
     history: list[dict] = field(default_factory=list)
     message: str = ""
+    converged: bool = False
 
 
 class IEstimator:

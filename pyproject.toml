@@ -59,8 +59,10 @@ Repository = "https://github.com/NumHub612/YunmengEnvs"
 Documentation = "https://numhub612.github.io/YunmengEnvs"
 
 [tool.setuptools]
-packages = ["yunmeng"]
 include-package-data = true
+
+[tool.setuptools.packages.find]
+include = ["yunmeng*"]
 
 [tool.setuptools.dynamic]
 version = {file = "VERSION"}

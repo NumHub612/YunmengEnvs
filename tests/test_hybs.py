@@ -23,7 +23,7 @@ from yunmeng.solvers.FdmDiffusionSv import FdmDiffusionSolver, FdmDiffusionSolve
 from yunmeng.solvers.FvmDiffusionSv import FvmDiffusionSolver, FvmDiffusionSolverConfig
 from yunmeng.solvers.HybCorrectionSv import HybCorrectorSolver, HybDiffusionSolverConfig
 from yunmeng.solvers.HybSurrogateSv import HybSurrogateSolver, HybSurrogateSolverConfig
-from yunmeng.workflow.optimizer import (
+from yunmeng.workflow.estimate.optimizer import (
     GradientTrainer,
     TrajectoryMSELoss,
     TrajectorySet,

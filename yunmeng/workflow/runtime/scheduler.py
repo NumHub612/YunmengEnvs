@@ -3,9 +3,6 @@
 Copyright (C) 2026, The YunmengEnvs Contributors. Welcome aboard YunmengEnvs!
 
 Scheduler: drives a coupling graph of linkable models step by step.
-
-Usage:
-
 """
 
 import time
@@ -17,6 +14,7 @@ from yunmeng.standard.solution import (
     CouplingKinds,
     ILinkableModel,
     IModelCallback,
+    IExchangeItem,
     ModelEvent,
     ModelStatus,
 )
@@ -30,12 +28,13 @@ from yunmeng.solutions.commons.links import (
 from yunmeng.solutions.commons.models import BaseAdapter, BaseInput, BaseOutput
 
 
+# region Link
 @dataclass
 class Link:
     """One coupling link between an output port and an input port."""
 
-    source_port: object
-    target_port: object
+    source_port: IExchangeItem
+    target_port: IExchangeItem
     config: CouplingConfig = field(default_factory=CouplingConfig)
 
     @property
@@ -47,6 +46,7 @@ class Link:
         return self.target_port.owner
 
 
+# region ExecutionPlan
 class ExecutionPlan:
     """Topological order over PULL links + LOOP component clusters."""
 
@@ -57,7 +57,7 @@ class ExecutionPlan:
         )  # model identity -> list of (cluster_key, members, config)
 
     @classmethod
-    def build(cls, models: list, links: list) -> "ExecutionPlan":
+    def build(cls, models: list[ILinkableModel], links: list[Link]) -> "ExecutionPlan":
         plan = cls()
         pull_links = [l for l in links if l.config.mode != CouplingKinds.LOOP]
         loop_links = [l for l in links if l.config.mode == CouplingKinds.LOOP]
@@ -124,6 +124,7 @@ class ExecutionPlan:
         return plan
 
 
+# region Scheduler
 @ym_register("scheduler")
 class Scheduler(IScheduler):
     """Step-wise driver for a mixed PULL / LOOP coupling graph."""
@@ -133,6 +134,7 @@ class Scheduler(IScheduler):
         return "Scheduler"
 
     def __init__(self, loop_coupler: FixedPointCoupler = None):
+        """Create an empty scheduler with an optional LOOP coupling strategy."""
         self._models: list = []
         self._links: list = []
         self._loop_coupler = loop_coupler or FixedPointCoupler()
@@ -159,12 +161,7 @@ class Scheduler(IScheduler):
         target_elements: list = None,
         adapter_chain: list = None,
     ):
-        """Connect two ports (PULL by default).
-
-        ``adapter_chain``: ordered list of adapters applied between source
-        and target (replaces the legacy data_operations). ``source_elements``
-        without an explicit chain inserts an ElementMapAdapter.
-        """
+        """Connect two ports (PULL by default)."""
         config = config or CouplingConfig()
         adapted = adapter_chain is not None or source_elements is not None
         self._check_compatible(source_port, target_port, adapted=adapted)
@@ -333,8 +330,18 @@ class Scheduler(IScheduler):
 
     # -- run ----------------------------------------
 
-    def run(self, max_steps: int = None) -> list:
-        timeout = self.settings.get("timeout")
+    def run(self, max_steps: int = None, timeout: float = None) -> list:
+        """Run until all models finish, fail, or the step/timeout limit is reached.
+
+        Args:
+            max_steps: Optional maximum scheduler steps; None uses model completion.
+            timeout: Optional wall-clock timeout overriding ``settings['timeout']``.
+
+        Returns:
+            A list of coupling results collected during execution. Model cleanup is
+            attempted in a ``finally`` block before this method returns or raises.
+        """
+        timeout = self.settings.get("timeout") if timeout is None else timeout
         log_freq = int(self.settings.get("log_freq", 0) or 0)
         all_results = []
         n = 0

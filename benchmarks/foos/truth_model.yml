@@ -1,32 +1,22 @@
-# ===============================================================================
-# 真值模型：FDM 隐式扩散，真实扩散系数
-# ===============================================================================
-PROJECT:
-  id: truth
-  type: ComputationalModel
-  brief: 1D diffusion, reference physics.
+schema_version: "0.1"
+type: ComputationalModel
+description: 1D implicit FDM diffusion reference model.
 
-TEMPORAL:
-  start_time: "2026-01-01 00:00:00"
-  end_time: "2026-01-01 00:00:00.5" # 0.5 s -> 50 steps
-  time_step: 0.01
+time:
+  start: "2026-01-01 00:00:00"
+  end: "2026-01-01 00:00:00.5"
+  step: 0.01
 
-SPATIAL:
+space:
   type: grid1d
-  params:
-    x0: 0.0
-    x1: 1.0
-    nx: 33
-  patches: # 边界面注册（1D 内建 left/right，可在此覆盖或追加）
-    - { id: left, etype: face, ids: [0] }
-    - { id: right, etype: face, ids: [32] }
+  params: {x0: 0.0, x1: 1.0, nx: 33}
+  patches:
+    - {id: left, etype: face, ids: [0]}
+    - {id: right, etype: face, ids: [32]}
   zones:
-    - { id: all, etype: cell, spec: "0:32" }
+    - {id: all, etype: cell, spec: "0:32"}
 
-DATAS: null
-OPERATORS: null
-
-SOLVER:
+solver:
   id: truth-solver
   type: FdmSolver
   params:
@@ -37,22 +27,17 @@ SOLVER:
     - id: ic-u
       field: u
       type: GaussianIC
-      params:
-        center: 0.5
-        width: 0.07
-        amplitude: 1.0
+      params: {center: 0.5, width: 0.07, amplitude: 1.0}
   bcs:
     - id: bc-left
       field: u
       type: DirichletBC
       patches: [left]
-      params: { value: 0.0 }
+      params: {value: 0.0}
     - id: bc-right
       field: u
       type: DirichletBC
       patches: [right]
-      params: { value: 0.0 }
+      params: {value: 0.0}
   expose:
     - field: u
-
-CUSTOMS: null
