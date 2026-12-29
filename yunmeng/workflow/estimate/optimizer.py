@@ -9,22 +9,17 @@ from typing import Callable
 
 import numpy as np
 
+from yunmeng.compat import torch
 from yunmeng.standard.types import ArrayLike
 from yunmeng.standard.capabilities import (
     IEstimator,
     IEstimable,
     IObservationSet,
     EstimationResult,
+    ILoss,
 )
 from yunmeng.numerics.algos import ym_register
 
-try:
-    import torch
-
-    _HAS_TORCH = True
-except ImportError:  # pragma: no cover
-    torch = None
-    _HAS_TORCH = False
 
 
 # region Trajectory Kitts
@@ -48,7 +43,8 @@ class TrajectorySet:
         return self._fields[variable]
 
 
-class TrajectoryMSELoss:
+@ym_register("loss", name="mse")
+class TrajectoryMSELoss(ILoss):
     """MSE between a predicted trajectory and observed fields."""
 
     def __init__(self, variable: str):
@@ -64,7 +60,8 @@ class TrajectoryMSELoss:
         return np.mean((np.asarray(predicted) - obs) ** 2)
 
 
-class TrajectoryRMSELoss:
+@ym_register("loss", name="rmse")
+class TrajectoryRMSELoss(ILoss):
     """RMSE between a predicted trajectory and observed fields."""
 
     def __init__(self, variable: str):
@@ -234,6 +231,3 @@ class GradientTrainer(IEstimator):
             "mae": float(np.mean(np.abs(pred - obs))),
             "n_steps": float(pred.shape[0]),
         }
-
-
-ym_losses = {"mse": TrajectoryMSELoss, "rmse": TrajectoryRMSELoss}

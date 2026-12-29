@@ -8,6 +8,7 @@ Small shared model factory.
 import importlib
 
 from yunmeng.numerics.algos import get_class, kind_of
+from yunmeng.standard.solution import ILinkableModel
 
 
 def resolve_dotted(path: str) -> type:
@@ -43,7 +44,7 @@ class ModelAssembly:
         """Return a shallow copy of models."""
         return dict(self._instances)
 
-    def build_model(self, model_id: str, config: dict):
+    def build_model(self, model_id: str, config: dict) -> ILinkableModel:
         """Construct one model without initialization."""
         model_type = config.get("type")
         try:

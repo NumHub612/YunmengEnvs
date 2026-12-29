@@ -10,17 +10,11 @@ import numpy as np
 from typing import Union
 import scipy.sparse as sp
 
+from yunmeng.compat import torch
 from yunmeng.standard.types import ArrayLike, DeviceType
 from yunmeng.standard.supports import IMatrix
 from yunmeng.numerics.fields import TorchBackend
 
-try:
-    import torch
-
-    _HAS_TORCH = True
-except ImportError:  # pragma: no cover
-    torch = None
-    _HAS_TORCH = False
 
 
 class TorchMatrix:

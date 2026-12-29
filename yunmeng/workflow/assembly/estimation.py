@@ -5,12 +5,15 @@ Copyright (C) 2026, The YunmengEnvs Project Contributors. Welcome aboard Yunmeng
 Estimation model, estimator, loss, and observation assembly.
 """
 
+from typing import Callable
+
 import numpy as np
 
 from yunmeng.setting import logger
+from yunmeng.standard.capabilities import IEstimable, IEstimator
 from yunmeng.workflow.assembly.model import ModelAssembly, resolve_component
 from yunmeng.workflow.config.parser import Orchestrator
-from yunmeng.workflow.estimate.optimizer import TrajectorySet, ym_losses
+from yunmeng.workflow.estimate.optimizer import TrajectorySet
 
 
 class EstimatorBuilder:
@@ -24,7 +27,9 @@ class EstimatorBuilder:
         """Return initialized models created by the latest build."""
         return self._assembly.model_instances
 
-    def build(self, orchestrator: Orchestrator) -> tuple:
+    def build(
+        self, orchestrator: Orchestrator
+    ) -> tuple[IEstimator, IEstimable, TrajectorySet, Callable, list[str]]:
         """Build an estimation call.
 
         Returns:
@@ -83,14 +88,7 @@ class EstimatorBuilder:
             raise ValueError(
                 f"Invalid {kind} reference '{name}': use short registered names."
             )
-        if kind == "estimator":
-            cls = resolve_component(name, "estimator")
-        else:
-            cls = ym_losses.get(name)
-            if cls is None:
-                raise ValueError(
-                    f"Unknown loss '{name}'. Registered: {sorted(ym_losses)}."
-                )
+        cls = resolve_component(name, kind)
         return cls(**(config.get("params") or {}))
 
     def _build_observations(self, config: dict) -> TrajectorySet:

@@ -14,6 +14,7 @@ from yunmeng.standard.capabilities.estimator import (
     IObservationSet,
     EstimationResult,
     IEstimator,
+    ILoss,
 )
 from yunmeng.standard.capabilities.scheduler import (
     PortRef,

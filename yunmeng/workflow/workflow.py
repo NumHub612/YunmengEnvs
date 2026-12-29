@@ -10,6 +10,7 @@ import random
 
 import numpy as np
 
+from yunmeng.compat import torch
 from yunmeng.workflow.assembly import EstimatorBuilder, SimulatorBuilder
 from yunmeng.workflow.config import Orchestrator
 
@@ -35,13 +36,10 @@ def _apply_seed(seed):
         raise ValueError(f"seed must be between 0 and {MAX_SEED}.")
     random.seed(seed)
     np.random.seed(seed)
-    try:
-        import torch
-    except ImportError:
-        return
-    torch.manual_seed(seed)
-    if torch.cuda.is_available():
-        torch.cuda.manual_seed_all(seed)
+    if torch is not None:
+        torch.manual_seed(seed)
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed_all(seed)
 
 
 class Workflow:
@@ -63,9 +61,12 @@ class Workflow:
     def _run_simulation(self):
         """Run a simulation task."""
         scheduler = SimulatorBuilder().build(self._orchestrator)
-        scheduler.initialize()
-        kwargs = _matching_params(scheduler.run, self._orchestrator.runtimes)
-        return scheduler.run(**kwargs)
+        try:
+            scheduler.initialize()
+            kwargs = _matching_params(scheduler.run, self._orchestrator.runtimes)
+            return scheduler.run(**kwargs)
+        finally:
+            scheduler.finish()
 
     def _run_estimation(self):
         """Run an estimation task."""

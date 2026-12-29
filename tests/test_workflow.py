@@ -21,10 +21,17 @@ from yunmeng.solvers.HybCorrectionSv import (
 from yunmeng.solvers.commons.boundaries import DirichletBC
 from yunmeng.solvers.commons.inits import PrescribedIC
 from yunmeng.standard.capabilities import IEstimable, ParamMeta
-from yunmeng.standard.solution import ModelMeta
+from yunmeng.standard.solution import (
+    CouplingKinds,
+    DivergenceAction,
+    IModelCallback,
+    ModelMeta,
+)
 from yunmeng.standard.supports import Region
 from yunmeng.standard.types import ElementType
 from yunmeng.workflow import Orchestrator, Workflow
+from yunmeng.workflow.assembly import SimulatorBuilder
+from yunmeng.workflow.assembly.model import resolve_component
 from yunmeng.workflow.config import ConfigError
 from yunmeng.workflow.config.loader import load_yaml
 from yunmeng.workflow.estimate import Calibrator, TrajectoryMSELoss, TrajectorySet
@@ -33,6 +40,7 @@ from yunmeng.workflow.estimate import Calibrator, TrajectoryMSELoss, TrajectoryS
 class SmokeModel(BaseModel):
     initialized = 0
     updates = 0
+    finished = 0
 
     @classmethod
     def get_meta(cls):
@@ -48,6 +56,9 @@ class SmokeModel(BaseModel):
 
     def _do_initialize(self):
         type(self).initialized += 1
+
+    def _do_finish(self):
+        type(self).finished += 1
 
     def _do_update(self, inquirers=None):
         type(self).updates += 1
@@ -165,6 +176,21 @@ class TargetModel(SmokeModel):
         self.mark_done()
 
 
+class CallbackStub(IModelCallback):
+    """Minimal ID-addressable callback used by configuration tests."""
+
+    def __init__(self, callback_id: str, prefix: str = ""):
+        self._id = callback_id
+        self._prefix = prefix
+
+    @property
+    def id(self) -> str:
+        return self._id
+
+    def on_event(self, event, model, context):
+        return None
+
+
 def write_model(path, model_type, custom=None):
     path.write_text(
         json.dumps(
@@ -209,6 +235,7 @@ def estimation_config(estimator, data=None):
 def test_workflow_simulation_initializes_once_and_respects_max_steps(tmp_path):
     SmokeModel.initialized = 0
     SmokeModel.updates = 0
+    SmokeModel.finished = 0
     model_type = f"{SmokeModel.__module__}.SmokeModel"
     write_model(tmp_path / "model.yml", model_type, {"done": False})
     config = tmp_path / "scenario.yml"
@@ -224,6 +251,7 @@ def test_workflow_simulation_initializes_once_and_respects_max_steps(tmp_path):
     assert result == []
     assert SmokeModel.initialized == 1
     assert SmokeModel.updates == 2
+    assert SmokeModel.finished == 1
 
 
 def test_application_runs_without_git_or_provenance_collection(tmp_path, monkeypatch):
@@ -395,3 +423,70 @@ def test_from_npz_remains_a_data_reference(tmp_path):
     config.write_text('{"from": "observations.npz"}', encoding="utf-8")
 
     assert load_yaml(config) == {"from": "observations.npz"}
+
+
+def test_loop_configuration_reaches_scheduler(tmp_path):
+    source_type = f"{SourceModel.__module__}.SourceModel"
+    target_type = f"{TargetModel.__module__}.TargetModel"
+    write_model(tmp_path / "source.yml", source_type)
+    write_model(tmp_path / "target.yml", target_type)
+    config = tmp_path / "loop.yml"
+    write_task(
+        config,
+        "simulation",
+        {
+            "source": {"from": "source.yml"},
+            "target": {"from": "target.yml"},
+        },
+        links={
+            "iterative": {
+                "mode": "LOOP",
+                "source": {"model": "source", "item": "u"},
+                "target": {"model": "target", "item": "u"},
+                "loop": {
+                    "max_iterations": 12,
+                    "tolerance": 1.0e-4,
+                    "relaxation": 0.6,
+                    "convergence_vars": ["u"],
+                    "divergence_action": "continue",
+                },
+            }
+        },
+    )
+
+    scheduler = SimulatorBuilder().build(Orchestrator(Namespace(config=str(config))))
+    config = scheduler.links[0].config
+
+    assert config.mode == CouplingKinds.LOOP
+    assert config.max_iterations == 12
+    assert config.tolerance == 1.0e-4
+    assert config.relaxation == 0.6
+    assert config.convergence_vars == ["u"]
+    assert config.divergence_action == DivergenceAction.CONTINUE
+
+
+def test_callback_ids_support_configuration_and_removal(tmp_path):
+    model_type = f"{SmokeModel.__module__}.SmokeModel"
+    write_model(tmp_path / "model.yml", model_type)
+    callback_type = f"{CallbackStub.__module__}.CallbackStub"
+    config = tmp_path / "callback.yml"
+    write_task(
+        config,
+        "simulation",
+        {"demo": {"from": "model.yml"}},
+        run={
+            "callbacks": [
+                {"id": "logger", "class": callback_type, "params": {"prefix": "demo"}}
+            ]
+        },
+    )
+
+    scheduler = SimulatorBuilder().build(Orchestrator(Namespace(config=str(config))))
+
+    assert scheduler._callbacks[0].id == "logger"
+    scheduler.remove_callback("logger")
+    assert scheduler._callbacks == []
+
+
+def test_losses_use_standard_component_registry():
+    assert resolve_component("mse", "loss") is TrajectoryMSELoss

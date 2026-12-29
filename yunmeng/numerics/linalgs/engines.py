@@ -15,15 +15,9 @@ import numpy as np
 import scipy.sparse as sp
 from scipy.sparse.linalg import splu, spsolve
 
+from yunmeng.compat import torch
 from yunmeng.standard.supports import IMatrix
 
-try:
-    import torch
-
-    _HAS_TORCH = True
-except ImportError:  # pragma: no cover
-    torch = None
-    _HAS_TORCH = False
 
 
 # -----------------------------------------------

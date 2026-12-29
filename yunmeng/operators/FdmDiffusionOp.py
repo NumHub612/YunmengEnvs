@@ -7,7 +7,7 @@ Fdm diffusion operator implementation.
 
 from __future__ import annotations
 import numpy as np
-import torch
+from yunmeng.compat import torch
 
 
 from yunmeng.standard.solver import IOperator, OperatorKinds, OperatorResult
