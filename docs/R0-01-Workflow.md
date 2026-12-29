@@ -52,3 +52,8 @@ ModelAssembly 只负责模型实例化。SchedulerBuilder 只负责模拟图装�
 4. test_workflow中是从零开始构建的一套冒烟测试吗，不依赖接口外的具体实现，那么这个测试是用于接口协议的测试吗？
 5. 如何保持不同model/solver/operator的参数统一，我的意思是相同含义的参数不要一个模型一个名字，尽量统一命名，减少使用者记忆负担。
 6. remove_callback，callback是否也可以按id来管理，而不是实例。
+7. Scheduler.init中要如何指定loop?当前配置驱动下实际就无法配置。
+8. 为什么训练模式下要builder.finish，而模拟模式下不需要？
+9. import torch,现在每个用到的地方都要守护导入过于繁琐，是否可以统一导入？
+10. 当前支持的端到端训练和jaxfluid/jaxcfd相比有什么异同？
+11. ym_losses的方式提供loss，风格有点突兀，是否可以也采用simplefactor模式？工厂模式和注册模式混用是否容易导致混乱？

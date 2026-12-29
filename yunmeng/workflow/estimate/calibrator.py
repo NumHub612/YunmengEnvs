@@ -1,5 +1,9 @@
 # -*- encoding: utf-8 -*-
-"""Dynamically Dimensioned Search calibration."""
+"""
+Copyright (C) 2026, The YunmengEnvs Contributors. Welcome aboard YunmengEnvs!
+
+Dynamically Dimensioned Search calibration.
+"""
 
 from __future__ import annotations
 
@@ -14,7 +18,7 @@ from yunmeng.standard.capabilities import EstimationResult, IEstimable, IEstimat
 
 @ym_register("estimator")
 class Calibrator(IEstimator):
-    """Gradient-free Dynamically Dimensioned Search calibrator.
+    """Dynamically Dimensioned Search calibrator.
 
     Args:
         max_evals: Total objective evaluation budget, including the initial point.
@@ -49,9 +53,9 @@ class Calibrator(IEstimator):
         data: Any,
         loss: Callable[[Any, Any], float],
         names: list[str] = None,
-        **kwargs,
     ) -> EstimationResult:
-        """Minimize the loss using the current parameter and reset contracts."""
+        """Minimize the loss using the current parameter and contracts."""
+        # collect estimable parameters and bounds
         if not isinstance(target, IEstimable):
             raise TypeError(
                 f"{type(target).__name__} is not IEstimable; "
@@ -67,6 +71,7 @@ class Calibrator(IEstimator):
         if np.any(~np.isfinite(span)) or np.any(span <= 0):
             raise ValueError("DDS requires finite, non-zero parameter spans.")
 
+        # initialize the search
         initial = (
             np.asarray(self._x0, dtype=float)
             if self._x0 is not None
@@ -74,23 +79,20 @@ class Calibrator(IEstimator):
         )
         z_best = np.clip((initial - lower) / span, 0.0, 1.0)
         steps = len(data.times())
-        f_best = self._objective(
-            z_best, lower, span, names, target, data, loss, steps
-        )
-        result = EstimationResult(
-            history=[{"eval": 0, "objective": f_best}]
-        )
+
+        # evaluate the initial point
+        f_best = self._objective(z_best, lower, span, names, target, data, loss, steps)
+        result = EstimationResult(history=[{"eval": 0, "objective": f_best}])
         logger.info(f"Calibrator: initial objective={f_best:.6g}, d={len(names)}.")
 
+        # perform DDS
         for index in range(1, self._max_evals):
             probability = 1.0 - np.log(index) / np.log(self._max_evals)
             dimensions = self._rng.random(len(names)) < probability
             if not dimensions.any():
                 dimensions[self._rng.integers(len(names))] = True
             z_new = z_best.copy()
-            z_new[dimensions] += self._rng.normal(
-                0.0, self._r, size=dimensions.sum()
-            )
+            z_new[dimensions] += self._rng.normal(0.0, self._r, size=dimensions.sum())
             z_new = np.where(z_new < 0.0, -z_new, z_new)
             z_new = np.where(z_new > 1.0, 2.0 - z_new, z_new)
             z_new = np.clip(z_new, 0.0, 1.0)
@@ -101,9 +103,12 @@ class Calibrator(IEstimator):
                 z_best, f_best = z_new, f_new
                 result.history.append({"eval": index, "objective": f_best})
 
+        # finalize the search
         best = lower + z_best * span
         target.set_parameters(best, names)
         target.reset()
+
+        # return the result
         result.parameters = dict(zip(names, map(float, best)))
         result.metrics["best_objective"] = float(f_best)
         result.converged = True
@@ -114,7 +119,7 @@ class Calibrator(IEstimator):
         return result
 
     def evaluate(self, target: IEstimable, data, loss=None, **kwargs) -> dict:
-        """Evaluate the current target after resetting it."""
+        """Evaluate the current target."""
         target.reset()
         simulated = target.run(len(data.times()))
         if loss is None:

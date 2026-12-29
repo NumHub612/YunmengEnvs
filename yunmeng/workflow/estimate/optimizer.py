@@ -2,7 +2,7 @@
 """
 Copyright (C) 2026, The YunmengEnvs Contributors. Welcome aboard YunmengEnvs!
 
-Estimation implementations: observations, losses, trainers.
+Gradient-based optimization for trajectory estimation.
 """
 
 from typing import Callable
@@ -26,25 +26,25 @@ except ImportError:  # pragma: no cover
     torch = None
     _HAS_TORCH = False
 
-# ---------------------------------------------------
+
 # region Trajectory Kitts
-# ---------------------------------------------------
-
-
 class TrajectorySet:
-    """Observation set: full-field trajectory (n_steps, n_cells)."""
+    """Observation set: full-field trajectory (n_steps, n_elements)."""
 
     def __init__(self, times: ArrayLike, fields: dict):
         self._times = np.asarray(times, dtype="float64")
         self._fields = {k: np.asarray(v, dtype="float64") for k, v in fields.items()}
 
     def variables(self) -> list:
+        """List of variables in the observation set."""
         return list(self._fields.keys())
 
     def times(self):
+        """Time stamps of the observation set."""
         return self._times
 
     def values(self, variable: str):
+        """Field values of the observation set."""
         return self._fields[variable]
 
 
@@ -65,9 +65,7 @@ class TrajectoryMSELoss:
 
 
 class TrajectoryRMSELoss:
-    """RMSE metric for evaluation. For training prefer TrajectoryMSELoss:
-    sqrt is a monotone transform of MSE (same argmin) but its gradient
-    diverges as MSE -> 0, which destabilizes late-stage training."""
+    """RMSE between a predicted trajectory and observed fields."""
 
     def __init__(self, variable: str):
         self._mse = TrajectoryMSELoss(variable)
@@ -78,17 +76,14 @@ class TrajectoryRMSELoss:
 
 
 def _window(data: TrajectorySet, start: int, end: int) -> TrajectorySet:
+    """Extract a window from a trajectory set."""
     return TrajectorySet(
         times=data.times()[start:end],
         fields={v: data.values(v)[start:end] for v in data.variables()},
     )
 
 
-# ---------------------------------------------------
 # region GradientTrainer
-# ---------------------------------------------------
-
-
 @ym_register("estimator")
 class GradientTrainer(IEstimator):
     """Unrolled-AD trainer: full backpropagation through the rollout.
@@ -145,6 +140,7 @@ class GradientTrainer(IEstimator):
                 "target reports no end-to-end gradient support; "
                 "use a gradient-free Calibrator instead."
             )
+
         # Open grad mode for all parameters
         leaves = self._torch_params(target)
         if not leaves:
@@ -170,13 +166,13 @@ class GradientTrainer(IEstimator):
                 # state reset
                 opt.zero_grad()
                 target.reset()
-                # rollout timeseries result
+                # rollout results for all steps
                 predicted = target.run(self._n_steps)
-                # loss
+                # loss for fitting steps
                 lval = loss(predicted[:n_fit], _window(data, 0, n_fit))
                 lval.backward()
                 opt.step()
-                # validation in eval mode
+                # validation in eval mode for tail steps
                 with torch.no_grad():
                     vval = float(
                         loss(
@@ -218,11 +214,9 @@ class GradientTrainer(IEstimator):
         )
 
     def evaluate(
-        self,
-        target: IEstimable,
-        data: TrajectorySet,
-        n_steps: int = None,
+        self, target: IEstimable, data: TrajectorySet, n_steps: int = None
     ) -> dict:
+        # run the model for n_steps
         target.reset()
         n = n_steps or len(data.times())
         with torch.no_grad():
@@ -232,6 +226,8 @@ class GradientTrainer(IEstimator):
             if isinstance(predicted, torch.Tensor)
             else np.asarray(predicted)
         )
+
+        # compute metrics
         obs = data.values(data.variables()[0])[: pred.shape[0]]
         return {
             "rmse": float(np.sqrt(np.mean((pred - obs) ** 2))),

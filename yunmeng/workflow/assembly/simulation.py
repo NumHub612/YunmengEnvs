@@ -31,7 +31,7 @@ class SimulatorBuilder:
         # assembly models
         for model_id, config in self._assembly.configs.items():
             model = self._assembly.build_model(model_id, config)
-            scheduler.add(model)
+            scheduler.add(model)  # model un-initialized
             logger.info(f"Model '{model_id}' (TYPE={config.get('type')}) built.")
 
         # build links
