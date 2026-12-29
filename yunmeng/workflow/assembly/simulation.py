@@ -38,16 +38,18 @@ class SimulatorBuilder:
         self._build_links(orchestrator.links, scheduler)
 
         # build callbacks
-        scheduler.settings = dict(orchestrator.runtimes or {})
-        for callback in scheduler.settings.get("callbacks") or []:
+        scheduler.runtimes = dict(orchestrator.runtimes or {})
+        for callback in scheduler.runtimes.get("callbacks") or []:
             scheduler.add_callback(self._build_callback(callback))
         return scheduler
 
     def _build_links(self, link_configs: dict, scheduler: Scheduler):
+        """Build links between models in scheduler."""
         for link_id, link in (link_configs or {}).items():
             if link.get("if_use", True) is False:
-                logger.info(f"Link '{link_id}' disabled (if_use=False), skipped.")
+                logger.info(f"Link '{link_id}' disabled, skipped.")
                 continue
+
             source_model = self._model_of(link_id, link["source"])
             target_model = self._model_of(link_id, link["target"])
             source_port = self._port_of(
@@ -57,30 +59,33 @@ class SimulatorBuilder:
                 link_id, target_model, link["target"]["item"], False
             )
             source_elements, target_elements = self._element_mapping(link)
+            adapters = self._build_adapter_chain(link_id, link)
             scheduler.link(
                 source_port,
                 target_port,
                 config=self._coupling_config(link),
                 source_elements=source_elements,
                 target_elements=target_elements,
-                adapter_chain=self._build_adapter_chain(link_id, link) or None,
+                adapter_chain=adapters,
             )
 
     def _model_of(self, link_id: str, endpoint: dict):
+        """Return a model from a link endpoint."""
         model_id = endpoint["model"]
         model = self._assembly.get(model_id)
         if model is None:
-            raise ValueError(f"Link '{link_id}' references unknown model '{model_id}'.")
+            raise ValueError(f"Link '{link_id}' model '{model_id}' not built.")
         return model
 
     @staticmethod
     def _port_of(link_id: str, model: ILinkableModel, item: str, is_output: bool):
+        """Return a port from a link endpoint."""
         full_id = f"{model.id}.{item}"
         port = model.get_output(full_id) if is_output else model.get_input(full_id)
         if port is None:
             kind = "output" if is_output else "input"
             raise ValueError(
-                f"Link '{link_id}': model '{model.id}' has no {kind} port '{full_id}'."
+                f"Link {link_id}: model {model.id} has no {kind} port {full_id}."
             )
         return port
 
@@ -110,8 +115,8 @@ class SimulatorBuilder:
         return source, target
 
     def _io_item_ids(self, model_id: str, item: str, direction: str) -> list:
-        ports = (self._assembly.configs.get(model_id) or {}).get("ports") or {}
-        for port in ports.get(direction) or []:
+        ports = (self._assembly.configs.get(model_id)).get(direction) or []
+        for port in ports:
             if port.get("id") == item:
                 return (port.get("position") or {}).get("ids")
         return None
@@ -129,10 +134,10 @@ class SimulatorBuilder:
                     f"Link '{link_id}': unknown adapter '{adapter_type}' "
                     f"(registered: {available('adapter')})."
                 )
-            adapters.append(
-                cls(f"{link_id}.adapter{index}", **(adapter.get("params") or {}))
-            )
-        return adapters
+            aId = f"{link_id}.adapter{index}"
+            aArgs = dict(adapter.get("params") or {})
+            adapters.append(cls(aId, **aArgs))
+        return adapters or None
 
     @staticmethod
     def _build_callback(config: dict):

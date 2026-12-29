@@ -44,7 +44,7 @@ class ModelAssembly:
         return dict(self._instances)
 
     def build_model(self, model_id: str, config: dict):
-        """Construct one model."""
+        """Construct one model without initialization."""
         model_type = config.get("type")
         try:
             cls = resolve_component(model_type, "model")
@@ -55,12 +55,6 @@ class ModelAssembly:
         model = cls(config)
         self._instances[model_id] = model
         return model
-
-    def build_all(self) -> dict:
-        """Build all models."""
-        for model_id, config in self._configs.items():
-            self.build_model(model_id, config)
-        return self.model_instances
 
     def get(self, model_id: str):
         """Return a built model."""

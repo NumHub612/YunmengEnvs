@@ -226,9 +226,7 @@ def test_workflow_simulation_initializes_once_and_respects_max_steps(tmp_path):
     assert SmokeModel.updates == 2
 
 
-def test_application_runs_without_git_or_provenance_collection(
-    tmp_path, monkeypatch
-):
+def test_application_runs_without_git_or_provenance_collection(tmp_path, monkeypatch):
     model_type = f"{SmokeModel.__module__}.SmokeModel"
     write_model(tmp_path / "model.yml", model_type)
     write_task(tmp_path / "scenario.yml", "simulation", {"demo": {"from": "model.yml"}})

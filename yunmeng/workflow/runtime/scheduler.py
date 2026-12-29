@@ -51,26 +51,32 @@ class ExecutionPlan:
     """Topological order over PULL links + LOOP component clusters."""
 
     def __init__(self):
-        self.order: list = []
+        self.order: list[ILinkableModel] = []
         self.clusters: dict = (
             {}
         )  # model identity -> list of (cluster_key, members, config)
 
     @classmethod
     def build(cls, models: list[ILinkableModel], links: list[Link]) -> "ExecutionPlan":
+        """Builds a plan from a list of models and links."""
         plan = cls()
         pull_links = [l for l in links if l.config.mode != CouplingKinds.LOOP]
         loop_links = [l for l in links if l.config.mode == CouplingKinds.LOOP]
 
-        model_by_id = {id(m): m for m in models}
-        indeg = {mid: 0 for mid in model_by_id}
+        # PULL topological order: Kahn's algorithm
+        model_by_id = {m.id: m for m in models}
+        indeg = {mid: 0 for mid in model_by_id}  #  in-degree
+        ids = [m.id for m in models]
+        if len(ids) != len(set(ids)):
+            raise ValueError(f"Model IDs must be unique: [{ids}].")
+
         downstream = {}
         for l in pull_links:
             s, t = l.source_model, l.target_model
             if s is None or t is None or s is t:
                 continue
-            downstream.setdefault(id(s), []).append(id(t))
-            indeg[id(t)] += 1
+            downstream.setdefault(s.id, []).append(t.id)
+            indeg[t.id] += 1
 
         ready = [mid for mid, d in indeg.items() if d == 0]
         order = []
@@ -79,7 +85,7 @@ class ExecutionPlan:
             order.append(model_by_id[mid])
             for nid in downstream.get(mid, []):
                 indeg[nid] -= 1
-                if indeg[nid] == 0:
+                if indeg[nid] == 0:  # no more dependencies
                     ready.append(nid)
         if len(order) != len(models):
             cyclic = [m.id for mid, m in model_by_id.items() if indeg[mid] > 0]
@@ -89,8 +95,8 @@ class ExecutionPlan:
             )
         plan.order = order
 
-        # LOOP clusters: connected components over loop links (union-find)
-        parent = {id(m): id(m) for m in models}
+        # LOOP clusters: connected components over loop links
+        parent = {m.id: m.id for m in models}
 
         def find(x: int) -> int:
             while parent[x] != x:
@@ -102,23 +108,23 @@ class ExecutionPlan:
             s, t = l.source_model, l.target_model
             if s is None or t is None:
                 continue
-            parent[find(id(s))] = find(id(t))
+            parent[find(s.id)] = find(t.id)
 
         cluster_cfg = {}
         for l in loop_links:
             s = l.source_model
             if s is None:
                 continue
-            cluster_cfg.setdefault(find(id(s)), l.config)
+            cluster_cfg.setdefault(find(s.id), l.config)
 
         members = {}
         for m in models:
-            members.setdefault(find(id(m)), []).append(m)
+            members.setdefault(find(m.id), []).append(m)
         for root, ms in members.items():
             if root not in cluster_cfg or len(ms) < 2:
                 continue
             for m in ms:
-                plan.clusters.setdefault(id(m), []).append(
+                plan.clusters.setdefault(m.id, []).append(
                     (root, tuple(ms), cluster_cfg[root])
                 )
         return plan
@@ -134,14 +140,18 @@ class Scheduler(IScheduler):
         return "Scheduler"
 
     def __init__(self, loop_coupler: FixedPointCoupler = None):
-        """Create an empty scheduler with an optional LOOP coupling strategy."""
-        self._models: list = []
-        self._links: list = []
+        """Create an empty scheduler.
+
+        NOTE: if no loop_coupler is provided, the scheduler will
+        use a default FixedPointCoupler with a default tolerance.
+        """
+        self._models: list[ILinkableModel] = []
+        self._links: list[Link] = []
         self._loop_coupler = loop_coupler or FixedPointCoupler()
         self._pull_strategy = PullCoupler()
         self._plan = ExecutionPlan()
         self.results: list = []
-        self.settings: dict = {}
+        self.runtimes: dict = {}
         self._callbacks: list = []
         self._step_count = 0
         self._started_at: float = None
@@ -149,8 +159,15 @@ class Scheduler(IScheduler):
     # -- graph construction -------------------------
 
     def add(self, model: ILinkableModel):
-        if model not in self._models:
-            self._models.append(model)
+        """Add a model to the scheduler.
+        Rejecting a different instance with the same ID.
+        """
+        for m in self._models:
+            if m is model:
+                return
+            if m.id == model.id:
+                raise ValueError(f"Duplicated model id: {model.id!r}.")
+        self._models.append(model)
 
     def link(
         self,
@@ -183,20 +200,23 @@ class Scheduler(IScheduler):
                 f"an input accepts exactly one provider "
                 f"(use an adapter chain for fan-in reduction)."
             )
-        if not adapter_chain and source_elements is None:
-            source_port.add_consumer(target_port)
-        else:
-            provider.add_consumer(target_port)
+        provider.add_consumer(target_port)
 
         for model in (source_port.owner, target_port.owner):
             if model is not None:
                 self.add(model)
+            else:
+                raise ValueError(
+                    f"Cannot link ports {source_port.id} and {target_port.id}: "
+                    f"one of the models is not registered."
+                )
         self._links.append(Link(source_port, target_port, config))
 
     @staticmethod
     def _check_compatible(
         source_port: BaseOutput, target_port: BaseInput, adapted: bool
     ):
+        """Check that the ports are compatible."""
         sq, tq = source_port.quantity, target_port.quantity
         if not adapted and sq.name != tq.name:
             raise ValueError(
@@ -218,6 +238,7 @@ class Scheduler(IScheduler):
             )
 
     def unlink(self, source_port: BaseOutput, target_port: BaseInput) -> bool:
+        """Remove a link between two ports."""
         for i, l in enumerate(self._links):
             if l.source_port is source_port and l.target_port is target_port:
                 del self._links[i]
@@ -227,6 +248,7 @@ class Scheduler(IScheduler):
         return False
 
     def rebuild(self):
+        """Rebuild the execution plan."""
         self._plan = ExecutionPlan.build(self._models, self._links)
 
     @property
@@ -271,19 +293,23 @@ class Scheduler(IScheduler):
         for m in self._plan.order:
             if m.status in (ModelStatus.DONE, ModelStatus.FAILED):
                 continue
-            entries = self._plan.clusters.get(id(m))
+            entries = self._plan.clusters.get(m.id, None)
+
+            # if no loops, just update the model
             if not entries:
                 m.update()
                 continue
+
+            # iterate the loop clusters
             for key, members, cfg in entries:
                 if key in done_clusters:
                     continue
                 done_clusters.add(key)
-                if len(members) == 2:
+                if len(members) == 2:  # 2-member loop
                     results.append(
                         self._loop_coupler.iterate(members[0], members[1], cfg)
                     )
-                else:
+                else:  # multi-member loop
                     results.append(self._iterate_cluster(members, cfg))
         self.results.extend(results)
         self._step_count += 1
@@ -305,11 +331,13 @@ class Scheduler(IScheduler):
     # -- graph-level state --------------------------
 
     def snapshot_graph(self) -> dict:
+        """Return a snapshot of the current graph state."""
         return {
             m.id: m.snapshot() for m in self._models if isinstance(m, ISnapshottable)
         }
 
     def restore_graph(self, snapshot: dict):
+        """Restore the graph state from a snapshot."""
         for m in self._models:
             if isinstance(m, ISnapshottable) and m.id in snapshot:
                 m.restore(snapshot[m.id])
@@ -341,8 +369,8 @@ class Scheduler(IScheduler):
             A list of coupling results collected during execution. Model cleanup is
             attempted in a ``finally`` block before this method returns or raises.
         """
-        timeout = self.settings.get("timeout") if timeout is None else timeout
-        log_freq = int(self.settings.get("log_freq", 0) or 0)
+        timeout = self.runtimes.get("timeout") if timeout is None else timeout
+        log_freq = int(self.runtimes.get("log_freq", 0) or 0)
         all_results = []
         n = 0
         self._started_at = time.monotonic()
@@ -359,8 +387,11 @@ class Scheduler(IScheduler):
                     break
                 if timeout and time.monotonic() - self._started_at > float(timeout):
                     raise TimeoutError(f"Scheduler run exceeded timeout={timeout}s.")
+
+                # run one step
                 all_results.extend(self.step())
                 n += 1
+
                 if log_freq and n % log_freq == 0:
                     logger.info(
                         f"step {n}: "
@@ -375,12 +406,14 @@ class Scheduler(IScheduler):
 
     def attach(self, composition):
         """Bind a composition: adopt its models and wire its links."""
-        for m in composition.models.values():
-            self.add(m)
-        for link in composition.links.values():
-            src = self._instances_port(link.source)  # 按 PortRef 解析端口
-            tgt = self._instances_port(link.target)
-            self.link(src, tgt, config=link.config)
+        pass
+
+    #     for m in composition.models.values():
+    #         self.add(m)
+    #     for link in composition.links.values():
+    #         src = self._instances_port(link.source)  # 按 PortRef 解析端口
+    #         tgt = self._instances_port(link.target)
+    #         self.link(src, tgt, config=link.config)
 
     @property
     def current_time(self) -> float:

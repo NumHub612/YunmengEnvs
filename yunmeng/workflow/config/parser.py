@@ -210,7 +210,8 @@ class Orchestrator:
             else:
                 model = self._validate_model(model_id, entry)
             model["id"] = model_id
-            model["ports"] = self._parse_ports(entry, path)
+            ports = self._parse_ports(entry, path)
+            model.update(**ports)
             models[model_id] = model
         return models
 

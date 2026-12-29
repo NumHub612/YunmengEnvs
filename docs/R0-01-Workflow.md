@@ -44,4 +44,11 @@ ModelAssembly 只负责模型实例化。SchedulerBuilder 只负责模拟图装�
 
 ## 重构问题：
 
-1. scheduler没有add、settings、add_callback、link接口约定（simulation.py），来自具体实现。
+1. scheduler没有add、runtimes、add_callback、link接口约定（simulation.py），来自具体实现（workflow章节还有很多其他类也是类似问题，
+   例如adapter.set_mapping，m.get_last_error等等）；self.\_instances_port等没定义的具体实现；
+   current_time是否也存在问题，不能反应模型真实进度。
+2. model的input/output命名格式没有显式规则统一，现在是隐式要求的。
+3. 部分接口中参数没有类型标注，尤其是项目自有类型。
+4. test_workflow中是从零开始构建的一套冒烟测试吗，不依赖接口外的具体实现，那么这个测试是用于接口协议的测试吗？
+5. 如何保持不同model/solver/operator的参数统一，我的意思是相同含义的参数不要一个模型一个名字，尽量统一命名，减少使用者记忆负担。
+6. remove_callback，callback是否也可以按id来管理，而不是实例。
