@@ -1,0 +1,27 @@
+schema_version: "0.1"
+experiment: workflow-training
+task: estimation
+run:
+  seed: 0
+estimation:
+  target: hyb
+  estimator:
+    type: GradientTrainer
+    params:
+      epochs: 1
+      n_steps: 2
+      val_fraction: 0.5
+      patience: 1
+  loss:
+    type: mse
+    params: {variable: u}
+  data:
+    generated_by: truth
+    field: u
+    n_steps: 2
+    dt: 0.01
+models:
+  truth:
+    from: truth_model.yml
+  hyb:
+    from: hyb_model.yml

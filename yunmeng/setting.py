@@ -24,7 +24,7 @@ LOGO = r"""
 def print_logo(version: str, year: int):
     print(LOGO % version)
     print(
-        f"Copyright (C) {year}, The YunMengEnvs Project Contributors. Welcome aboard YunmengEnvs!"
+        f"Copyright (C) {year}, The YunmengEnvs Project Contributors. Welcome aboard YunmengEnvs!"
     )
     print("https://github.com/NumHub612/YunmengEnvs\n")
 
@@ -34,18 +34,17 @@ def _make_logger(
     log_id: str = "yunmeng", output_file: str = "yunmeng.log"
 ) -> logging.Logger:
     logger = logging.getLogger(log_id)
+    formatter = logging.Formatter(
+        "[%(asctime)s] %(levelname)s %(message)s", "%H:%M:%S"
+    )
     if not logger.handlers:
         h = logging.StreamHandler(sys.stdout)
-        h.setFormatter(
-            logging.Formatter("[%(asctime)s] %(levelname)s %(message)s", "%H:%M:%S")
-        )
+        h.setFormatter(formatter)
         logger.addHandler(h)
 
     if output_file:
         h = logging.FileHandler(output_file)
-        h.setFormatter(
-            logging.Formatter("[%(asctime)s] %(levelname)s %(message)s", "%H:%M:%S")
-        )
+        h.setFormatter(formatter)
         logger.addHandler(h)
 
     logger.setLevel(logging.INFO)
@@ -57,12 +56,13 @@ logger = _make_logger("yunmeng")
 
 # set up random seed
 class _Settings:
-    """Global settings activated from the ENVS section of a config file."""
+    """Global settings."""
 
     def __init__(self):
         self._store: dict = {"log_level": "INFO", "device": "cpu"}
 
     def load(self, configs: dict):
+        """Load env settings from config file."""
         if not configs:
             return
         self._store.update(configs)

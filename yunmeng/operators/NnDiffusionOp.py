@@ -52,17 +52,9 @@ from yunmeng.standard.types import (
     VariableType,
     MeshDimension,
 )
+from yunmeng.compat import nn, torch
 from yunmeng.numerics.fields import Field
 
-try:
-    import torch
-    import torch.nn as nn
-
-    _HAS_TORCH = True
-except ImportError:  # pragma: no cover
-    torch = None
-    nn = None
-    _HAS_TORCH = False
 
 # ---------------------------------------------------
 # region NN model
@@ -293,7 +285,7 @@ class NeuralDiffusionOperator(
 
     # -- capability: IModeSwitchable -----------------
 
-    def set_mode(self, mode: RunMode) -> None:
+    def set_mode(self, mode: RunMode):
         self._mode = mode
         if mode == RunMode.TRAIN:
             self._net.train()

@@ -156,11 +156,6 @@ class IScheduler(ABC):
     """
 
     @abstractmethod
-    def attach(self, composition: IComposition):
-        """Bind a composition; validates it and raises on ERROR issues."""
-        ...
-
-    @abstractmethod
     def execution_order(self) -> list[str]:
         """Resolved model order (LOOP cycles appear as one entry:
         the coupler id)."""
@@ -181,10 +176,6 @@ class IScheduler(ABC):
     def run(self):
         """initialize(); step() until done; finish() all models."""
         ...
-
-    @property
-    @abstractmethod
-    def current_time(self) -> float: ...
 
     @abstractmethod
     def finish(self):

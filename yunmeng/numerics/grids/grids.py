@@ -1,6 +1,6 @@
 # -*- encoding: utf-8 -*-
 """
-Copyright (C) 2026, The YunMengEnvs Project Contributors. Welcome aboard YunmengEnvs!
+Copyright (C) 2026, The YunmengEnvs Project Contributors. Welcome aboard YunmengEnvs!
 
 StructuredGrids.
 """

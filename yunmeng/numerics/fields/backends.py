@@ -12,16 +12,10 @@ from typing import Sequence
 
 import numpy as np
 
+from yunmeng.compat import F, torch
 from yunmeng.standard.types import ArrayLike, DeviceType
 from yunmeng.standard.supports import IBackend
 
-try:
-    import torch
-
-    _HAS_TORCH = True
-except ImportError:  # pragma: no cover
-    torch = None
-    _HAS_TORCH = False
 
 # ---------------------------------------------------
 # region NumpyBackend
@@ -188,8 +182,6 @@ class TorchBackend:
     """Differentiable backend over torch (float64 by default)."""
 
     def __init__(self, device: DeviceType = "cpu"):
-        if not _HAS_TORCH:
-            raise RuntimeError("torch is not available in this environment")
         self._device = torch.device(device if device != "auto" else "cpu")
 
     @property
@@ -366,8 +358,6 @@ class TorchBackend:
         value: float = 0.0,
     ) -> ArrayLike:
         # torch.nn.functional.pad wants (last_dim_before, last_dim_after, ...)
-        import torch.nn.functional as F
-
         flat: list[int] = []
         for before, after in reversed(list(pad_width)):
             flat.extend([before, after])

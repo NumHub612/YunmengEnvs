@@ -5,7 +5,7 @@ Copyright (C) 2026, The YunmengEnvs Contributors. Welcome aboard YunmengEnvs!
 Unified components registry.
 """
 
-from yunmeng.standard.capabilities import IEstimator, IScheduler
+from yunmeng.standard.capabilities import IEstimator, ILoss, IScheduler
 from yunmeng.standard.solution import (
     ILinkableModel,
     IModelCallback,
@@ -23,6 +23,7 @@ from yunmeng.standard.solver import (
 _KINDS = (
     # capabilities
     "estimator",  # IEstimator
+    "loss",       # ILoss
     "scheduler",  # IScheduler
     # solution
     "model",  # ILinkableModel
@@ -39,6 +40,7 @@ _KINDS = (
 
 _KINDS_MAP = {
     "estimator": IEstimator,
+    "loss": ILoss,
     "scheduler": IScheduler,
     "model": ILinkableModel,
     "event": IModelCallback,

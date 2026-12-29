@@ -30,16 +30,10 @@ from yunmeng.standard.types import (
     VariableType,
     MeshDimension,
 )
+from yunmeng.compat import torch
 from yunmeng.numerics.fields import Field
 from yunmeng.numerics.algos import ym_register
 
-try:
-    import torch
-
-    _HAS_TORCH = True
-except ImportError:  # pragma: no cover
-    torch = None
-    _HAS_TORCH = False
 
 # ---------------------------------------------------
 # region NN model
@@ -98,9 +92,6 @@ class NeuralCorrectionOperator(
         return OperatorKinds.NN_CLOSURE
 
     def __init__(self, oid: str, field: str, hidden: int = 16, device: str = "cpu"):
-        if not _HAS_TORCH:  # pragma: no cover
-            raise ImportError("NeuralCorrection requires PyTorch")
-
         self._id = oid
         self._field = field
         self._field_loc = ElementType.CELL

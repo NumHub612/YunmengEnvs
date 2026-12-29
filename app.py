@@ -1,49 +1,61 @@
 # -*- encoding: utf-8 -*-
 """
-Copyright (C) 2024, The YunMengEnvs Project Contributors. Welcome aboard YunmengEnvs!
+Copyright (C) 2024, The YunmengEnvs Project Contributors. Welcome aboard YunmengEnvs!
 
-YunmengEnvs entrence.
+YunmengEnvs command-line entry point.
 """
 
-import yunmeng as ym
-from yunmeng.workflow.parser import Orchestrator
-from yunmeng.workflow.builder import SchedulerBuilder, EstimatorBuilder
-from yunmeng.setting import print_logo, logger
-
-import datetime
 import argparse
+import datetime
+
+import yunmeng as ym
+from yunmeng.setting import logger, print_logo
+from yunmeng.workflow import Orchestrator, Workflow
 
 
 class YunmengEnvsApp:
-    """YunmengEnvs application."""
+    """Yunmeng entry point."""
 
     def __init__(self):
         self._parser = argparse.ArgumentParser(description="YunmengEnvs")
         self._parser.add_argument("config", type=str, help="config yaml")
+        self._parser.add_argument("--seed", type=int, help="random seed")
+        self._workflow = None
+        self._result = None
+
+    @property
+    def workflow(self) -> Workflow:
+        """Return the task workflow."""
+        return self._workflow
+
+    @property
+    def result(self):
+        """Return workflow result."""
+        return self._result
 
     def prologue(self):
+        """Read configuration and create a Workflow."""
         year = datetime.datetime.now().year
         version = ym.__version__
         print_logo(version, year)
-
         try:
-            self._configer = Orchestrator(self._parser.parse_args())
-            builder = SchedulerBuilder()
-            self._scheduler = builder.build(self._configer)
-            self._scheduler.initialize()
-        except Exception as e:
-            logger.exception(e)
-            raise e
+            args = self._parser.parse_args()
+            orchestrator = Orchestrator(args)
+            self._workflow = Workflow(orchestrator, seed=args.seed)
+        except Exception as error:
+            logger.exception(error)
+            raise
 
     def run(self):
+        """Execute the task."""
         try:
-            max_steps = self._configer.schedules.get("max_steps")
-            self._scheduler.run(max_steps=max_steps)
-        except Exception as e:
-            logger.exception(e)
-            raise e
+            self._result = self._workflow.run()
+        except Exception as error:
+            logger.exception(error)
+            raise
 
     def epilogue(self):
+        """Exit the task."""
         print("\nYunmengEnvs completed. Thanks for supporting, enjoy your journey!")
 
 

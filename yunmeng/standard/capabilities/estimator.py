@@ -36,7 +36,7 @@ Design invariants of the estimation layer:
 """
 
 from __future__ import annotations
-from abc import abstractmethod
+from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any, Protocol, Callable
 
@@ -54,6 +54,15 @@ class IObservationSet(Protocol):
     def values(self, variable: str) -> ArrayLike: ...
 
 
+class ILoss(ABC):
+    """Loss component resolved through the standard component registry."""
+
+    @abstractmethod
+    def __call__(self, predicted: ArrayLike, observed: IObservationSet) -> Any:
+        """Return a scalar loss for predicted and observed trajectories."""
+        ...
+
+
 @dataclass
 class EstimationResult:
     """Outcome of one estimation run."""
@@ -62,6 +71,7 @@ class EstimationResult:
     metrics: dict[str, float] = field(default_factory=dict)
     history: list[dict] = field(default_factory=list)
     message: str = ""
+    converged: bool = False
 
 
 class IEstimator:
