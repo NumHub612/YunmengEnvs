@@ -1,0 +1,21 @@
+schema_version: "0.1"
+experiment: workflow-calibration
+task: estimation
+estimation:
+  target: hyb
+  parameters: [nu]
+  estimator:
+    type: Calibrator
+    params: {max_evals: 20, seed: 0}
+  loss:
+    type: mse
+    params: {variable: u}
+  data:
+    xs: [0.01, 0.02]
+    ys:
+      - [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      - [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    field: u
+models:
+  hyb:
+    from: hyb_model.yml

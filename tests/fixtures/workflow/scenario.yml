@@ -1,0 +1,17 @@
+schema_version: "0.1"
+experiment: workflow-scenario
+task: simulation
+run:
+  max_steps: 1
+models:
+  truth:
+    from: truth_model.yml
+  hyb:
+    from: hyb_model.yml
+links:
+  truth_to_hyb:
+    source: {model: truth, item: u}
+    target: {model: hyb, item: u}
+    adapters:
+      - type: index
+        params: {index: 0}
