@@ -118,6 +118,12 @@ class ModelEvent:
 class IModelCallback(ABC):
     """Plugin invoked at model lifecycle points."""
 
+    @property
+    @abstractmethod
+    def id(self) -> str:
+        """The unique model callback id."""
+        ...
+
     @abstractmethod
     def on_event(self, event: str, model: "ILinkableModel", context: dict): ...
 
@@ -175,7 +181,7 @@ class ILinkableModel(ABC):
     # -- assemble -----------------------------------
 
     @abstractmethod
-    def remove_callback(self, cb: IModelCallback): ...
+    def remove_callback(self, callback_id: str): ...
 
     @abstractmethod
     def add_callback(self, cb: IModelCallback): ...

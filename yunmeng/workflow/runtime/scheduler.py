@@ -152,7 +152,7 @@ class Scheduler(IScheduler):
         self._plan = ExecutionPlan()
         self.results: list = []
         self.runtimes: dict = {}
-        self._callbacks: list = []
+        self._callbacks: list[IModelCallback] = []
         self._step_count = 0
         self._started_at: float = None
 
@@ -345,12 +345,17 @@ class Scheduler(IScheduler):
     # -- callbacks ----------------------------------
 
     def add_callback(self, callback: IModelCallback):
-        if callback not in self._callbacks:
-            self._callbacks.append(callback)
+        """Register a callback and reject duplicate callback IDs."""
+        if any(item.id == callback.id for item in self._callbacks):
+            raise ValueError(f"Duplicated callback id: {callback.id!r}.")
+        self._callbacks.append(callback)
 
-    def remove_callback(self, callback: IModelCallback):
-        if callback in self._callbacks:
-            self._callbacks.remove(callback)
+    def remove_callback(self, callback_id: str):
+        """Remove a callback by its stable identifier."""
+        for callback in self._callbacks:
+            if callback.id == callback_id:
+                self._callbacks.remove(callback)
+                return
 
     def _fire(self, event: str, **context):
         for cb in list(self._callbacks):
@@ -359,68 +364,43 @@ class Scheduler(IScheduler):
     # -- run ----------------------------------------
 
     def run(self, max_steps: int = None, timeout: float = None) -> list:
-        """Run until all models finish, fail, or the step/timeout limit is reached.
+        """Run models until completion or the requested execution limits.
 
         Args:
-            max_steps: Optional maximum scheduler steps; None uses model completion.
-            timeout: Optional wall-clock timeout overriding ``settings['timeout']``.
+            max_steps: Maximum scheduler steps; None uses model completion.
+            timeout: Optional wall-clock timeout overriding ``runtimes``.
 
         Returns:
-            A list of coupling results collected during execution. Model cleanup is
-            attempted in a ``finally`` block before this method returns or raises.
+            Coupling results. The caller owns final model cleanup via finish().
         """
         timeout = self.runtimes.get("timeout") if timeout is None else timeout
         log_freq = int(self.runtimes.get("log_freq", 0) or 0)
         all_results = []
         n = 0
         self._started_at = time.monotonic()
-        try:
-            while True:
-                active = [
-                    m
-                    for m in self._models
-                    if m.status not in (ModelStatus.DONE, ModelStatus.FAILED)
-                ]
-                if not active:
-                    break
-                if max_steps is not None and n >= max_steps:
-                    break
-                if timeout and time.monotonic() - self._started_at > float(timeout):
-                    raise TimeoutError(f"Scheduler run exceeded timeout={timeout}s.")
+        while True:
+            active = [
+                model
+                for model in self._models
+                if model.status not in (ModelStatus.DONE, ModelStatus.FAILED)
+            ]
+            if not active:
+                break
+            if max_steps is not None and n >= max_steps:
+                break
+            if timeout and time.monotonic() - self._started_at > float(timeout):
+                raise TimeoutError(f"Scheduler run exceeded timeout={timeout}s.")
 
-                # run one step
-                all_results.extend(self.step())
-                n += 1
-
-                if log_freq and n % log_freq == 0:
-                    logger.info(
-                        f"step {n}: "
-                        + ", ".join(f"{m.id}={m.status.value}" for m in self._models)
+            all_results.extend(self.step())
+            n += 1
+            if log_freq and n % log_freq == 0:
+                logger.info(
+                    f"step {n}: "
+                    + ", ".join(
+                        f"{model.id}={model.status.value}" for model in self._models
                     )
-            failed = [m for m in self._models if m.status == ModelStatus.FAILED]
-            for m in failed:
-                logger.error(f"model '{m.id}' FAILED: {m.get_last_error()}")
-            return all_results
-        finally:
-            self.finish()
-
-    def attach(self, composition):
-        """Bind a composition: adopt its models and wire its links."""
-        pass
-
-    #     for m in composition.models.values():
-    #         self.add(m)
-    #     for link in composition.links.values():
-    #         src = self._instances_port(link.source)  # 按 PortRef 解析端口
-    #         tgt = self._instances_port(link.target)
-    #         self.link(src, tgt, config=link.config)
-
-    @property
-    def current_time(self) -> float:
-        """Global clock: min over model current times (models own their clocks)."""
-        times = [
-            getattr(getattr(m, "status", None), "current_time", None)
-            for m in self._models
-        ]
-        times = [t for t in times if t is not None]
-        return min(times) if times else 0.0
+                )
+        for model in self._models:
+            if model.status == ModelStatus.FAILED:
+                logger.error(f"model '{model.id}' FAILED.")
+        return all_results

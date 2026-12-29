@@ -140,3 +140,22 @@ Workflow 内部只调用所需接口，不把各层细节合并成新的公共�
 ## 7. 后续运行证据
 
 代码版本、环境、配置摘要、组件关系和报告在需要保存工件时独立采集。普通模拟、率定和训练不在启动阶段执行这些操作。
+
+## 9. Callback 配置与清理
+
+Model/Scheduler callback 使用稳定 ID 管理：
+
+```yaml
+run:
+  callbacks:
+    - id: step-logger
+      class: my_project.callbacks.StepLogger
+      params:
+        prefix: "[demo]"
+```
+
+Callback 构造函数接收 `callback_id` 和 `params`。`remove_callback("step-logger")` 按 ID 删除，同一执行器中的重复 ID 会报错。
+
+模拟与率定均由 Workflow 在 `finally` 中清理模型；直接使用 Scheduler 的高级调用方需要显式调用 `finish()`。
+
+后续 Dataset/Mesh、端口与参数命名、Composition 和函数式训练演进纳入 [R0-01 后续接口收敛清单](R0-01-Workflow.md)。

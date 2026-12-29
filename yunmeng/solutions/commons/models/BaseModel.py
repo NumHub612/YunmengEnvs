@@ -57,12 +57,17 @@ class BaseModel(ILinkableModel):
     # -- callbacks ----------------------------------
 
     def add_callback(self, callback: IModelCallback):
-        if callback not in self._callbacks:
-            self._callbacks.append(callback)
+        """Register a callback and reject duplicate callback IDs."""
+        if any(item.id == callback.id for item in self._callbacks):
+            raise ValueError(f"Duplicated callback id: {callback.id!r}.")
+        self._callbacks.append(callback)
 
-    def remove_callback(self, callback: IModelCallback):
-        if callback in self._callbacks:
-            self._callbacks.remove(callback)
+    def remove_callback(self, callback_id: str):
+        """Remove a callback by its stable identifier."""
+        for callback in self._callbacks:
+            if callback.id == callback_id:
+                self._callbacks.remove(callback)
+                return
 
     def _fire(self, event: str, **context):
         for cb in self._callbacks:

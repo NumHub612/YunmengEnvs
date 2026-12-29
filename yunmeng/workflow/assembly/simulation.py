@@ -7,7 +7,12 @@ Simulation graph assembly.
 
 from yunmeng.numerics.algos import available, get_class
 from yunmeng.setting import logger
-from yunmeng.standard.solution import CouplingConfig, CouplingKinds, ILinkableModel
+from yunmeng.standard.solution import (
+    CouplingConfig,
+    CouplingKinds,
+    ILinkableModel,
+    IModelCallback,
+)
 from yunmeng.workflow.assembly.model import ModelAssembly, resolve_dotted
 from yunmeng.workflow.config.parser import Orchestrator
 from yunmeng.workflow.runtime.scheduler import Scheduler
@@ -140,6 +145,6 @@ class SimulatorBuilder:
         return adapters or None
 
     @staticmethod
-    def _build_callback(config: dict):
+    def _build_callback(config: dict) -> IModelCallback:
         cls = resolve_dotted(config["class"])
-        return cls(**(config.get("params") or {}))
+        return cls(config["id"], **(config.get("params") or {}))

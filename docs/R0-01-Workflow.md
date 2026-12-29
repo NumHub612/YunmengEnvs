@@ -57,3 +57,14 @@ ModelAssembly 只负责模型实例化。SchedulerBuilder 只负责模拟图装�
 9. import torch,现在每个用到的地方都要守护导入过于繁琐，是否可以统一导入？
 10. 当前支持的端到端训练和jaxfluid/jaxcfd相比有什么异同？
 11. ym_losses的方式提供loss，风格有点突兀，是否可以也采用simplefactor模式？工厂模式和注册模式混用是否容易导致混乱？
+
+### R0-01 后续接口收敛清单
+
+以下事项纳入 R0 的后续接口工作，不进入当前最小 Workflow 的启动链路：
+
+- **Composition 与时间**：待真实 `IComposition` 实现后再引入 `attach()`；模型当前时间、目标时间和不同本地步长由独立时间契约验证。
+- **Dataset 与 Mesh**：Mesh 负责空间拓扑，IElementSet 负责数据位置，Quantity/TimeSpan/IValueSet 分别描述物理意义、时间和数值，通过端口组合，不合并为大型接口。
+- **端口命名**：模型实例 ID 唯一且运行期不变；局部端口名在所属模型内唯一；完整端口 ID 统一为 `<model.id>.<item>`，source/target 方向显式校验。
+- **参数词汇**：相同语义使用同一名称，统一 `time.step`、`tolerance`、`max_iterations`、`relaxation`、`seed`、`backend`、`device` 等；跨组件参数使用 `<model>.<solver-or-operator>.<parameter>` 完整路径。
+- **函数式训练**：现有 Torch 多步展开训练与 JAX 纯函数、不可变状态、jit/vmap/grad 路径分别评估；函数式后端仅在存在明确性能和科学需求时启动。
+- **测试分层**：当前 Workflow 测试包含最小集成模型、真实 Torch 求解器和合成 DDS 目标；后续按 contract/integration/numerical 分层，保留真实数值验收。

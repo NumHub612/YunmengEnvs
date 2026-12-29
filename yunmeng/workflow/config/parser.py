@@ -176,8 +176,18 @@ class Orchestrator:
         for name in ("timeout", "max_steps", "log_freq"):
             if name in run and float(run[name]) < 0:
                 raise ConfigError(f"run.{name}", "must be >= 0.")
-        if "seed" in run and not isinstance(run["seed"], int):
+        if "seed" in run and (
+            isinstance(run["seed"], bool) or not isinstance(run["seed"], int)
+        ):
             raise ConfigError("run.seed", "must be an integer.")
+        callbacks = run.get("callbacks") or []
+        if not isinstance(callbacks, list):
+            raise ConfigError("run.callbacks", "must be a list.")
+        for index, callback in enumerate(callbacks):
+            path = f"run.callbacks.{index}"
+            callback = _mapping(callback, path)
+            _unknown(callback, {"id", "class", "params"}, path)
+            _required(callback, ("id", "class"), path)
 
     def _check_estimation(self, estimation: dict):
         """Validate the conditional estimation chapter."""
